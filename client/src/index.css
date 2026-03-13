@@ -1,45 +1,29 @@
-@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Segoe+UI:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Tajawal:wght@400;500;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  /* HSL Conversions of the requested palette */
-  /* Blue: #1e3c72 -> 219 58% 28% */
-  /* Light Blue: #2a5298 -> 218 57% 38% */
-  /* Gold: #FFD700 -> 51 100% 50% */
-  /* Purple: #9370DB -> 260 60% 65% */
-  /* Pink: #FF69B4 -> 330 100% 71% */
-
   --background: 219 58% 28%;
   --foreground: 0 0% 100%;
-
-  --card: 0 0% 100%; /* White with opacity handled in components */
+  --card: 0 0% 100%;
   --card-foreground: 219 58% 28%;
-
   --popover: 0 0% 100%;
   --popover-foreground: 219 58% 28%;
-
-  --primary: 51 100% 50%; /* Gold */
+  --primary: 51 100% 50%;
   --primary-foreground: 219 58% 28%;
-
-  --secondary: 260 60% 65%; /* Purple */
+  --secondary: 260 60% 65%;
   --secondary-foreground: 0 0% 100%;
-
   --muted: 218 57% 38%;
   --muted-foreground: 218 57% 80%;
-
-  --accent: 330 100% 71%; /* Pink */
+  --accent: 330 100% 71%;
   --accent-foreground: 0 0% 100%;
-
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 98%;
-
-  --border: 0 0% 100%;
+  --border: 218 57% 50%;
   --input: 0 0% 100%;
   --ring: 51 100% 50%;
-
   --radius: 1rem;
 }
 
@@ -49,13 +33,13 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #1e3c72 100%);
+    background-attachment: fixed;
     min-height: 100vh;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-family: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
   }
-  
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-bold tracking-tight;
+  :lang(tr) body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   }
 }
 
@@ -63,35 +47,58 @@
   .glass {
     @apply bg-white/10 backdrop-blur-md border border-white/20 shadow-xl;
   }
-  
+
   .glass-card {
-    @apply bg-white/90 backdrop-blur-sm border border-white/20 shadow-lg text-slate-800 rounded-xl;
+    @apply bg-white/95 backdrop-blur-sm border border-white/30 shadow-lg text-slate-800 rounded-2xl;
   }
 
   .text-gold {
     color: #FFD700;
   }
-  
+
   .bg-gold {
     background-color: #FFD700;
   }
 
+  .border-gold {
+    border-color: #FFD700;
+  }
+
   .text-shadow {
-    text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.4);
   }
 }
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
-  border-radius: 4px;
+  background: rgba(255, 215, 0, 0.3);
+  border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 215, 0, 0.5);
+}
+
+/* Animated background particles effect */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background:
+    radial-gradient(ellipse at 20% 50%, rgba(147, 112, 219, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 20%, rgba(255, 105, 180, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 60% 80%, rgba(255, 215, 0, 0.05) 0%, transparent 40%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
 }
