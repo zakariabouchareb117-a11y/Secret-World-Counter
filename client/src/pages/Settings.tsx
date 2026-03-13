@@ -1,9 +1,57 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { Settings as SettingsIcon, User, Globe, LogOut, Palette } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Settings as SettingsIcon, User, Globe, LogOut, Palette, Sparkles } from "lucide-react";
 import { useLang } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { useTheme, themes, type ThemeColor } from "@/contexts/ThemeContext";
+import { useTheme, type ThemeColor } from "@/contexts/ThemeContext";
+
+const themeOptions: { key: ThemeColor; label: string; emoji: string; bg: string; glow: string }[] = [
+  {
+    key: "blue",
+    label: "الأزرق الملكي",
+    emoji: "💙",
+    bg: "linear-gradient(135deg, #0f1f4a 0%, #1e3c72 50%, #2a5298 100%)",
+    glow: "rgba(30,60,114,0.8)",
+  },
+  {
+    key: "gold",
+    label: "الذهبي الرومانسي",
+    emoji: "💛",
+    bg: "linear-gradient(135deg, #3d1e00 0%, #7c4a00 50%, #b8860b 100%)",
+    glow: "rgba(184,134,11,0.8)",
+  },
+  {
+    key: "pink",
+    label: "الوردي الرقيق",
+    emoji: "🩷",
+    bg: "linear-gradient(135deg, #3d0020 0%, #7b1a4b 50%, #c2185b 100%)",
+    glow: "rgba(194,24,91,0.8)",
+  },
+  {
+    key: "mixed",
+    label: "قوس قزح الحب",
+    emoji: "🌈",
+    bg: "linear-gradient(-45deg, #1e3c72, #7b1a4b, #b8860b, #c2185b, #2a5298)",
+    glow: "rgba(255,100,180,0.7)",
+  },
+];
+
+function SectionCard({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="glass-strong rounded-2xl p-5 relative overflow-hidden"
+    >
+      <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
+      <div className="flex items-center gap-2 mb-4 relative">
+        <div className="text-gold">{icon}</div>
+        <h2 className="text-white font-bold text-base">{title}</h2>
+      </div>
+      <div className="relative">{children}</div>
+    </motion.div>
+  );
+}
 
 export default function Settings() {
   const { t, lang, setLang } = useLang();
@@ -11,121 +59,187 @@ export default function Settings() {
   const { themeColor, setThemeColor } = useTheme();
   const [saved, setSaved] = useState(false);
 
-  const themeOptions: { key: ThemeColor; label: string; emoji: string; preview: string }[] = [
-    { key: "blue", label: "الأزرق الملكي", emoji: "💙", preview: "from-blue-900 to-blue-700" },
-    { key: "gold", label: "الذهبي", emoji: "💛", preview: "from-yellow-900 to-yellow-700" },
-    { key: "pink", label: "الوردي", emoji: "🩷", preview: "from-pink-900 to-pink-700" },
-  ];
+  const handleThemeChange = (key: ThemeColor) => {
+    setThemeColor(key);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1800);
+  };
 
   return (
-    <div className="p-6 max-w-lg mx-auto">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-        <div className="flex items-center gap-3 mb-6">
-          <SettingsIcon className="text-gold" size={26} />
-          <h1 className="text-3xl font-bold text-gold">{t.settingsTitle}</h1>
-        </div>
-
-        {/* Profile Card */}
-        <div className="glass rounded-2xl p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <User className="text-gold" size={20} />
-            <h2 className="text-white font-semibold text-lg">الحساب</h2>
+    <div className="p-4 md:p-6 max-w-xl mx-auto">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="space-y-4"
+      >
+        {/* Header */}
+        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-3 mb-6">
+          <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
+            <SettingsIcon size={22} className="text-gold" />
           </div>
+          <div>
+            <h1 className="text-2xl font-black text-white">{t.settingsTitle}</h1>
+            <p className="text-white/40 text-xs">تخصيص تجربتك 💙</p>
+          </div>
+        </motion.div>
+
+        {/* Profile */}
+        <SectionCard title="الحساب" icon={<User size={19} />}>
           {user ? (
-            <div className="flex items-center gap-4 bg-white/10 rounded-xl p-4">
-              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-purple-400 to-pink-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
-                {user.username[0].toUpperCase()}
+            <div className="flex items-center gap-4 bg-white/8 rounded-xl p-4 border border-white/10">
+              <div className="relative">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-400 via-pink-500 to-rose-500 flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-purple-500/30">
+                  {user.username[0].toUpperCase()}
+                </div>
+                <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-black/20" />
               </div>
-              <div>
-                <p className="text-white font-bold text-lg">{user.username}</p>
-                <p className="text-white/50 text-sm">{user.email}</p>
+              <div className="flex-1 min-w-0">
+                <p className="text-white font-black text-lg truncate">{user.username}</p>
+                <p className="text-white/45 text-sm truncate">{user.email}</p>
+                <div className="flex items-center gap-1 mt-1">
+                  <div className="w-1.5 h-1.5 bg-green-400 rounded-full" />
+                  <span className="text-green-400/80 text-xs">متصل الآن</span>
+                </div>
               </div>
             </div>
           ) : (
-            <p className="text-white/50">غير مسجل</p>
+            <p className="text-white/40 text-sm">غير مسجل الدخول</p>
           )}
-        </div>
+        </SectionCard>
 
         {/* Language */}
-        <div className="glass rounded-2xl p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <Globe className="text-gold" size={20} />
-            <h2 className="text-white font-semibold text-lg">{t.language}</h2>
-          </div>
+        <SectionCard title={t.language} icon={<Globe size={19} />}>
           <div className="flex gap-3">
             {[
-              { code: "ar" as const, flag: "🇸🇦", label: t.arabic },
-              { code: "tr" as const, flag: "🇹🇷", label: t.turkish },
+              { code: "ar" as const, flag: "🇸🇦", label: t.arabic, desc: "العربية" },
+              { code: "tr" as const, flag: "🇹🇷", label: t.turkish, desc: "Türkçe" },
             ].map(item => (
               <motion.button
                 key={item.code}
                 whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={() => setLang(item.code)}
-                className={`flex-1 py-3.5 rounded-xl font-bold transition-all border-2 flex items-center justify-center gap-2 ${
+                className={`flex-1 py-4 rounded-xl font-bold transition-all border-2 flex flex-col items-center gap-1.5 relative overflow-hidden ${
                   lang === item.code
-                    ? "bg-gold text-blue-900 border-gold shadow-md"
-                    : "bg-white/10 text-white border-white/20 hover:bg-white/20"
+                    ? "bg-gold/90 text-blue-900 border-gold shadow-lg shadow-gold/30"
+                    : "bg-white/8 text-white border-white/15 hover:border-white/30 hover:bg-white/15"
                 }`}
               >
-                <span className="text-xl">{item.flag}</span>
-                {item.label}
-              </motion.button>
-            ))}
-          </div>
-        </div>
-
-        {/* Theme Colors */}
-        <div className="glass rounded-2xl p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <Palette className="text-gold" size={20} />
-            <h2 className="text-white font-semibold text-lg">لون الموقع</h2>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            {themeOptions.map(opt => (
-              <motion.button
-                key={opt.key}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => { setThemeColor(opt.key); setSaved(true); setTimeout(() => setSaved(false), 1500); }}
-                className={`relative flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all overflow-hidden ${
-                  themeColor === opt.key ? "border-gold shadow-lg shadow-gold/20" : "border-white/20 hover:border-white/40"
-                }`}
-              >
-                <div className={`absolute inset-0 bg-gradient-to-br ${opt.preview} opacity-60`} />
-                <span className="relative text-3xl">{opt.emoji}</span>
-                <span className="relative text-white text-xs font-semibold">{opt.label}</span>
-                {themeColor === opt.key && (
-                  <div className="absolute top-2 right-2 w-3 h-3 bg-gold rounded-full" />
+                {lang === item.code && (
+                  <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
                 )}
+                <span className="text-2xl relative">{item.flag}</span>
+                <span className="text-sm relative">{item.desc}</span>
               </motion.button>
             ))}
           </div>
-          {saved && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-green-400 text-xs text-center mt-3">
-              ✅ تم تطبيق اللون!
-            </motion.p>
-          )}
-        </div>
+        </SectionCard>
 
-        {/* App Info */}
-        <div className="glass rounded-2xl p-5 text-center">
-          <div className="text-4xl mb-2">💙💛</div>
-          <h3 className="text-gold font-bold text-xl mb-1">{t.appName}</h3>
-          <p className="text-white/40 text-sm">زكريا & إخلاص · منذ 20 أكتوبر 2024</p>
-        </div>
+        {/* Theme colors */}
+        <SectionCard title="لون ومظهر الموقع" icon={<Palette size={19} />}>
+          <div className="grid grid-cols-2 gap-3">
+            {themeOptions.map((opt, i) => {
+              const isActive = themeColor === opt.key;
+              const isMixed = opt.key === "mixed";
+              return (
+                <motion.button
+                  key={opt.key}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: i * 0.07 }}
+                  whileHover={{ scale: 1.04, y: -3 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => handleThemeChange(opt.key)}
+                  className={`relative flex flex-col items-center gap-2.5 p-5 rounded-2xl border-2 overflow-hidden transition-all ${
+                    isActive
+                      ? "border-white shadow-xl"
+                      : "border-white/15 hover:border-white/35"
+                  }`}
+                  style={isActive ? { boxShadow: `0 0 25px ${opt.glow}, 0 8px 30px rgba(0,0,0,0.3)` } : {}}
+                >
+                  {/* Background */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: opt.bg,
+                      backgroundSize: isMixed ? "400% 400%" : undefined,
+                      animation: isMixed ? "aurora 4s ease infinite" : undefined,
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-black/20" />
+
+                  {/* Active check */}
+                  {isActive && (
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      className="absolute top-2.5 end-2.5 w-5 h-5 bg-white rounded-full flex items-center justify-center shadow-md"
+                    >
+                      <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                        <path d="M1 3.5L3.8 6.5L9 1" stroke="#1e3c72" strokeWidth="2" strokeLinecap="round" />
+                      </svg>
+                    </motion.div>
+                  )}
+
+                  <span className="relative text-3xl drop-shadow-lg">{opt.emoji}</span>
+                  <span className="relative text-white font-bold text-xs text-center leading-tight drop-shadow-md">{opt.label}</span>
+
+                  {isMixed && (
+                    <span className="relative flex items-center gap-1 text-white/70 text-xs">
+                      <Sparkles size={11} /> متحرك
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+          </div>
+
+          <AnimatePresence>
+            {saved && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6 }}
+                className="mt-3 flex items-center justify-center gap-2 bg-green-500/15 border border-green-500/30 rounded-xl py-2"
+              >
+                <span className="text-green-400 text-sm font-semibold">✅ تم تطبيق المظهر!</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </SectionCard>
+
+        {/* App info */}
+        <SectionCard title="" icon={null}>
+          <div className="text-center py-2">
+            <motion.div
+              animate={{ scale: [1, 1.1, 1] }}
+              transition={{ duration: 2.5, repeat: Infinity }}
+              className="text-4xl mb-2"
+            >
+              💙💛
+            </motion.div>
+            <h3 className="text-gold font-black text-lg text-shadow-gold">{t.appName}</h3>
+            <p className="text-white/35 text-xs mt-1">زكريا & إخلاص · منذ 20 أكتوبر 2024 💕</p>
+            <p className="text-white/20 text-xs mt-2">عالمنا الخاص 🔒</p>
+          </div>
+        </SectionCard>
 
         {/* Logout */}
         <motion.button
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.4 }}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={logout}
-          className="w-full flex items-center justify-center gap-3 py-4 rounded-2xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 transition-all font-bold"
+          className="w-full flex items-center justify-center gap-3 py-4 rounded-2xl border transition-all font-bold text-red-400 border-red-500/20 hover:bg-red-500/12 hover:border-red-400/40 group"
+          style={{ background: "rgba(239,68,68,0.06)" }}
         >
-          <LogOut size={20} />
+          <LogOut size={19} className="group-hover:rotate-12 transition-transform" />
           {t.logout}
         </motion.button>
       </motion.div>
     </div>
   );
 }
+
