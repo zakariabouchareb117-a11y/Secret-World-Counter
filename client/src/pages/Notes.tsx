@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Trash2, BookOpen, Loader2 } from "lucide-react";
 import { useLang } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import type { Note } from "@shared/schema";
@@ -48,7 +49,9 @@ function useDeleteNote() {
 }
 
 export default function Notes() {
-  const { t, displayName } = useLang();
+  const { t } = useLang();
+  const { user } = useAuth();
+  const displayName = user?.username || "مجهول";
   const { data: notes, isLoading } = useNotes();
   const create = useCreateNote();
   const del = useDeleteNote();

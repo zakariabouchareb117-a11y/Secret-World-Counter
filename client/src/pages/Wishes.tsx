@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Trash2, Star, Check, Loader2 } from "lucide-react";
 import { useLang } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import type { Wish } from "@shared/schema";
@@ -60,7 +61,9 @@ function useDeleteWish() {
 }
 
 export default function Wishes() {
-  const { t, displayName } = useLang();
+  const { t } = useLang();
+  const { user } = useAuth();
+  const displayName = user?.username || "مجهول";
   const { data: wishes, isLoading } = useWishes();
   const create = useCreateWish();
   const toggle = useToggleWish();

@@ -186,21 +186,16 @@ interface LangContextType {
   lang: Lang;
   t: Translations;
   setLang: (l: Lang) => void;
-  displayName: string;
-  setDisplayName: (n: string) => void;
 }
 
 const LangContext = createContext<LangContextType>({
   lang: "ar",
   t: ar,
   setLang: () => {},
-  displayName: "",
-  setDisplayName: () => {},
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem("lang") as Lang) || "ar");
-  const [displayName, setDisplayNameState] = useState(() => localStorage.getItem("displayName") || "");
 
   const setLang = (l: Lang) => {
     setLangState(l);
@@ -209,18 +204,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
   };
 
-  const setDisplayName = (n: string) => {
-    setDisplayNameState(n);
-    localStorage.setItem("displayName", n);
-  };
-
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
 
   return (
-    <LangContext.Provider value={{ lang, t: lang === "ar" ? ar : tr, setLang, displayName, setDisplayName }}>
+    <LangContext.Provider value={{ lang, t: lang === "ar" ? ar : tr, setLang }}>
       {children}
     </LangContext.Provider>
   );

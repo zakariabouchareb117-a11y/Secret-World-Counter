@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Heart } from "lucide-react";
 import { useLang } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 const START_DATE = new Date("2024-10-20T00:00:00");
 
@@ -35,7 +36,9 @@ function CounterBox({ value, label }: { value: number; label: string }) {
 }
 
 export default function Home() {
-  const { t, displayName } = useLang();
+  const { t } = useLang();
+  const { user } = useAuth();
+  const displayName = user?.username;
   const [time, setTime] = useState(getTimeDiff());
 
   useEffect(() => {

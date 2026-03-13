@@ -1,6 +1,7 @@
 import { db } from "./db";
 import {
-  notes, wishes, moments, messages, comments,
+  users, notes, wishes, moments, messages, comments,
+  type User, type InsertUser,
   type Note, type InsertNote,
   type Wish, type InsertWish,
   type Moment, type InsertMoment,
@@ -10,28 +11,52 @@ import {
 import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
+  // Users
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+
+  // Notes
   getNotes(): Promise<Note[]>;
   createNote(note: InsertNote): Promise<Note>;
   deleteNote(id: number): Promise<void>;
 
+  // Wishes
   getWishes(): Promise<Wish[]>;
   createWish(wish: InsertWish): Promise<Wish>;
   toggleWish(id: number): Promise<Wish | undefined>;
   deleteWish(id: number): Promise<void>;
 
+  // Moments
   getMoments(): Promise<Moment[]>;
   createMoment(moment: InsertMoment): Promise<Moment>;
   likeMoment(id: number, author: string): Promise<Moment | undefined>;
   deleteMoment(id: number): Promise<void>;
 
+  // Comments
   getComments(momentId: number): Promise<Comment[]>;
   createComment(comment: InsertComment): Promise<Comment>;
 
+  // Messages
   getMessages(): Promise<Message[]>;
   createMessage(message: InsertMessage): Promise<Message>;
+  deleteMessage(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [u] = await db.select().from(users).where(eq(users.email, email));
+    return u;
+  }
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [u] = await db.select().from(users).where(eq(users.username, username));
+    return u;
+  }
+  async createUser(user: InsertUser): Promise<User> {
+    const [u] = await db.insert(users).values(user).returning();
+    return u;
+  }
+
   async getNotes(): Promise<Note[]> {
     return await db.select().from(notes).orderBy(desc(notes.createdAt));
   }
@@ -51,9 +76,9 @@ export class DatabaseStorage implements IStorage {
     return w;
   }
   async toggleWish(id: number): Promise<Wish | undefined> {
-    const [wish] = await db.select().from(wishes).where(eq(wishes.id, id));
-    if (!wish) return undefined;
-    const [updated] = await db.update(wishes).set({ completed: !wish.completed }).where(eq(wishes.id, id)).returning();
+    const [w] = await db.select().from(wishes).where(eq(wishes.id, id));
+    if (!w) return undefined;
+    const [updated] = await db.update(wishes).set({ completed: !w.completed }).where(eq(wishes.id, id)).returning();
     return updated;
   }
   async deleteWish(id: number): Promise<void> {
@@ -68,9 +93,9 @@ export class DatabaseStorage implements IStorage {
     return m;
   }
   async likeMoment(id: number, author: string): Promise<Moment | undefined> {
-    const [moment] = await db.select().from(moments).where(eq(moments.id, id));
-    if (!moment) return undefined;
-    const likes = moment.likes ?? [];
+    const [m] = await db.select().from(moments).where(eq(moments.id, id));
+    if (!m) return undefined;
+    const likes = m.likes ?? [];
     const newLikes = likes.includes(author) ? likes.filter(l => l !== author) : [...likes, author];
     const [updated] = await db.update(moments).set({ likes: newLikes }).where(eq(moments.id, id)).returning();
     return updated;
@@ -94,6 +119,9 @@ export class DatabaseStorage implements IStorage {
   async createMessage(message: InsertMessage): Promise<Message> {
     const [msg] = await db.insert(messages).values(message).returning();
     return msg;
+  }
+  async deleteMessage(id: number): Promise<void> {
+    await db.update(messages).set({ deleted: true, content: "🗑️ تم حذف هذه الرسالة" }).where(eq(messages.id, id));
   }
 }
 
