@@ -3,35 +3,8 @@ import type { Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
-import multer from "multer";
-import path from "path";
-import fs from "fs";
-
-const uploadsDir = path.join(process.cwd(), "uploads");
-if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
-
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: uploadsDir,
-    filename: (_req, file, cb) => {
-      const unique = Date.now() + "-" + Math.round(Math.random() * 1e9);
-      cb(null, unique + path.extname(file.originalname));
-    },
-  }),
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) cb(null, true);
-    else cb(new Error("Only images allowed"));
-  },
-});
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
-
-  // Serve uploaded images
-  app.use("/uploads", (req, res, next) => {
-    res.setHeader("Cache-Control", "public, max-age=31536000");
-    next();
-  });
 
   // ── AUTH ──────────────────────────────────────────────────
   app.post("/api/register", async (req, res) => {
@@ -76,11 +49,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  // ── IMAGE UPLOAD ──────────────────────────────────────────
-  app.post("/api/upload", upload.single("image"), (req, res) => {
-    if (!req.file) return res.status(400).json({ message: "No file uploaded" });
-    const url = `/uploads/${req.file.filename}`;
-    res.json({ url });
+  // ── IMAGE UPLOAD (base64 → stored in DB via imageUrl) ────
+  app.post("/api/upload", (req, res) => {
+    try {
+      const { dataUrl } = z.object({ dataUrl: z.string().min(10) }).parse(req.body);
+      if (!dataUrl.startsWith("data:image/")) {
+        return res.status(400).json({ message: "Invalid image data" });
+      }
+      res.json({ url: dataUrl });
+    } catch (e) {
+      res.status(400).json({ message: "Bad request" });
+    }
   });
 
   // ── NOTES ─────────────────────────────────────────────────

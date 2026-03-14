@@ -175,20 +175,43 @@ export default function Moments() {
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const compressImage = (file: File, maxPx = 1080, quality = 0.82): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        let { width, height } = img;
+        if (width > maxPx || height > maxPx) {
+          if (width > height) { height = Math.round((height * maxPx) / width); width = maxPx; }
+          else { width = Math.round((width * maxPx) / height); height = maxPx; }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width; canvas.height = height;
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = objectUrl;
+    });
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const preview = URL.createObjectURL(file);
-    setImagePreview(preview);
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-      const r = await fetch("/api/upload", { method: "POST", body: formData });
+      const dataUrl = await compressImage(file);
+      setImagePreview(dataUrl);
+      const r = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataUrl }),
+      });
       const data = await r.json();
       if (r.ok) setImageUrl(data.url);
     } catch {
-      // fallback to preview only
+      // ignore
     } finally {
       setUploading(false);
     }
