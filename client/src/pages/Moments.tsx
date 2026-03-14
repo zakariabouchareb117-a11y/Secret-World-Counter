@@ -1,16 +1,24 @@
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Camera, Heart, MessageCircle, Plus, Trash2, Loader2, Send, X, ImagePlus } from "lucide-react";
+import {
+  Camera, Heart, MessageCircle, Plus, Trash2,
+  Loader2, Send, X, ImagePlus, MoreHorizontal, Bookmark
+} from "lucide-react";
 import { useLang } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import type { Moment, Comment } from "@shared/schema";
 
+/* ── Hooks ─────────────────────────────────────── */
 function useMoments() {
   return useQuery<Moment[]>({
     queryKey: ["/api/moments"],
-    queryFn: async () => { const r = await fetch("/api/moments"); if (!r.ok) throw new Error("Failed"); return r.json(); },
+    queryFn: async () => {
+      const r = await fetch("/api/moments");
+      if (!r.ok) throw new Error("Failed");
+      return r.json();
+    },
   });
 }
 function useCreateMoment() {
@@ -22,7 +30,10 @@ function useCreateMoment() {
       if (!r.ok) throw new Error("Failed");
       return r.json();
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["/api/moments"] }); toast({ title: "📸", description: "تمت إضافة اللحظة!" }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/moments"] });
+      toast({ title: "📸 لحظة جديدة!", description: "تمت إضافة اللحظة بنجاح" });
+    },
   });
 }
 function useLikeMoment() {
@@ -46,7 +57,11 @@ function useDeleteMoment() {
 function useComments(momentId: number) {
   return useQuery<Comment[]>({
     queryKey: ["/api/moments", momentId, "comments"],
-    queryFn: async () => { const r = await fetch(`/api/moments/${momentId}/comments`); if (!r.ok) throw new Error("Failed"); return r.json(); },
+    queryFn: async () => {
+      const r = await fetch(`/api/moments/${momentId}/comments`);
+      if (!r.ok) throw new Error("Failed");
+      return r.json();
+    },
   });
 }
 function useCreateComment(momentId: number) {
@@ -61,19 +76,57 @@ function useCreateComment(momentId: number) {
   });
 }
 
-function MomentCard({ moment }: { moment: Moment }) {
+/* ── Avatar ring ───────────────────────────────── */
+const AVATAR_GRADIENTS = [
+  "from-purple-400 via-pink-500 to-rose-500",
+  "from-blue-400 via-cyan-400 to-teal-400",
+  "from-amber-400 via-orange-400 to-rose-400",
+  "from-green-400 via-emerald-400 to-cyan-400",
+];
+
+function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
+  const idx = name.charCodeAt(0) % AVATAR_GRADIENTS.length;
+  const sz = size === "sm" ? "w-7 h-7 text-xs" : size === "lg" ? "w-12 h-12 text-lg" : "w-9 h-9 text-sm";
+  return (
+    <div className={`${sz} rounded-full bg-gradient-to-br ${AVATAR_GRADIENTS[idx]} flex items-center justify-center text-white font-black flex-shrink-0 shadow-md`}>
+      {name[0].toUpperCase()}
+    </div>
+  );
+}
+
+/* ── Moment Card (Instagram style) ─────────────── */
+function MomentCard({ moment, index }: { moment: Moment; index: number }) {
   const { t } = useLang();
   const { user } = useAuth();
   const myName = user?.username || "أنا";
   const like = useLikeMoment();
   const del = useDeleteMoment();
   const [showComments, setShowComments] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [doubleTapHeart, setDoubleTapHeart] = useState(false);
   const { data: comments } = useComments(moment.id);
   const createComment = useCreateComment(moment.id);
   const likes = moment.likes ?? [];
   const isLiked = likes.includes(myName);
   const isOwn = moment.author === myName;
+  const lastTap = useRef(0);
+
+  const handleLike = () => {
+    like.mutate({ id: moment.id, author: myName });
+  };
+
+  const handleDoubleTap = () => {
+    const now = Date.now();
+    if (now - lastTap.current < 350) {
+      if (!isLiked) {
+        like.mutate({ id: moment.id, author: myName });
+        setDoubleTapHeart(true);
+        setTimeout(() => setDoubleTapHeart(false), 900);
+      }
+    }
+    lastTap.current = now;
+  };
 
   const handleComment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,92 +135,187 @@ function MomentCard({ moment }: { moment: Moment }) {
     setCommentText("");
   };
 
+  const timeAgo = (date: string | Date | null) => {
+    if (!date) return "";
+    const d = new Date(date as string);
+    const diff = (Date.now() - d.getTime()) / 1000;
+    if (diff < 60) return "الآن";
+    if (diff < 3600) return `منذ ${Math.floor(diff / 60)} دقيقة`;
+    if (diff < 86400) return `منذ ${Math.floor(diff / 3600)} ساعة`;
+    return `منذ ${Math.floor(diff / 86400)} يوم`;
+  };
+
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card rounded-2xl overflow-hidden shadow-lg">
-      {/* Image */}
+    <motion.article
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.07 }}
+      className="glass-strong rounded-3xl overflow-hidden"
+    >
+      {/* ── Post header ── */}
+      <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-3">
+          {/* Avatar with gradient ring */}
+          <div className="relative p-0.5 rounded-full" style={{ background: "linear-gradient(135deg, #FFD700, #FF69B4, #9370DB)" }}>
+            <div className="p-0.5 bg-black/30 rounded-full">
+              <Avatar name={moment.author || "م"} size="md" />
+            </div>
+          </div>
+          <div>
+            <p className="text-white font-bold text-sm">{moment.author || "مجهول"}</p>
+            <p className="text-white/40 text-xs">{timeAgo(moment.createdAt)}</p>
+          </div>
+        </div>
+        {isOwn && (
+          <div className="relative">
+            <button
+              onClick={() => setShowMenu(!showMenu)}
+              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-white/50 hover:text-white transition-all"
+            >
+              <MoreHorizontal size={18} />
+            </button>
+            <AnimatePresence>
+              {showMenu && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9, y: -5 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  className="absolute end-0 top-9 z-20 glass-strong rounded-xl overflow-hidden shadow-xl w-36"
+                  style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+                >
+                  <button
+                    onClick={() => { del.mutate(moment.id); setShowMenu(false); }}
+                    className="flex items-center gap-2 w-full px-4 py-3 text-red-400 hover:bg-red-500/15 transition-all text-sm"
+                  >
+                    <Trash2 size={15} />
+                    {t.delete}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+      </div>
+
+      {/* ── Image ── */}
       {moment.imageUrl && (
-        <div className="w-full aspect-square overflow-hidden bg-gray-100">
-          <img src={moment.imageUrl} alt={moment.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-            onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = "none"; }} />
+        <div className="relative w-full select-none" onClick={handleDoubleTap} style={{ cursor: "pointer" }}>
+          <img
+            src={moment.imageUrl}
+            alt={moment.title}
+            className="w-full max-h-[500px] object-cover"
+            onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = "none"; }}
+          />
+          <AnimatePresence>
+            {doubleTapHeart && (
+              <motion.div
+                initial={{ scale: 0, opacity: 1 }}
+                animate={{ scale: 1.4, opacity: 1 }}
+                exit={{ scale: 2, opacity: 0 }}
+                transition={{ duration: 0.5 }}
+                className="absolute inset-0 flex items-center justify-center pointer-events-none"
+              >
+                <Heart size={80} className="fill-white text-white drop-shadow-2xl" />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
 
-      <div className="p-4">
-        {/* Author row */}
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-400 to-pink-500 flex items-center justify-center text-white text-sm font-bold">
-              {(moment.author || "م")[0].toUpperCase()}
-            </div>
-            <div>
-              <p className="font-bold text-gray-800 text-sm">{moment.author}</p>
-              <p className="text-xs text-gray-400">{moment.createdAt ? new Date(moment.createdAt).toLocaleDateString("ar-SA") : ""}</p>
-            </div>
-          </div>
-          {isOwn && (
-            <button onClick={() => del.mutate(moment.id)} className="text-red-300 hover:text-red-500 p-1 transition-colors">
-              <Trash2 size={15} />
-            </button>
-          )}
-        </div>
-
-        <h3 className="font-bold text-gray-800 mb-1">{moment.title}</h3>
-        {moment.description && <p className="text-gray-500 text-sm mb-3 leading-relaxed">{moment.description}</p>}
-
-        {/* Actions */}
-        <div className="flex items-center gap-5 py-2 border-t border-gray-100">
-          <motion.button whileTap={{ scale: 1.3 }} onClick={() => like.mutate({ id: moment.id, author: myName })}
-            className={`flex items-center gap-1.5 text-sm font-medium transition-all ${isLiked ? "text-red-500" : "text-gray-400 hover:text-red-400"}`}>
-            <Heart size={20} className={isLiked ? "fill-red-500" : ""} />
-            <span>{likes.length}</span>
-          </motion.button>
-          <button onClick={() => setShowComments(!showComments)}
-            className={`flex items-center gap-1.5 text-sm transition-all ${showComments ? "text-blue-500" : "text-gray-400 hover:text-blue-400"}`}>
-            <MessageCircle size={20} />
-            <span>{comments?.length ?? 0}</span>
-          </button>
-        </div>
-
-        {/* Comments */}
-        <AnimatePresence>
-          {showComments && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-              <div className="pt-2 space-y-1.5 max-h-48 overflow-y-auto">
-                {comments?.length === 0 && <p className="text-xs text-gray-400 text-center py-2">لا تعليقات بعد</p>}
-                {comments?.map(c => (
-                  <div key={c.id} className="flex gap-2 text-sm items-start">
-                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-300 to-pink-300 flex items-center justify-center text-white text-xs font-bold flex-shrink-0 mt-0.5">
-                      {(c.author || "م")[0].toUpperCase()}
-                    </div>
-                    <div>
-                      <span className="font-bold text-gray-700 text-xs">{c.author} </span>
-                      <span className="text-gray-600 text-xs">{c.content}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <form onSubmit={handleComment} className="flex gap-2 mt-3">
-                <input value={commentText} onChange={e => setCommentText(e.target.value)} placeholder={t.addComment}
-                  className="flex-1 text-xs border border-gray-200 rounded-full px-3 py-2 outline-none focus:border-purple-400 bg-gray-50" />
-                <button type="submit" className="text-blue-500 px-3 py-1.5 hover:text-blue-700">
-                  <Send size={15} />
-                </button>
-              </form>
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {/* ── Caption ── */}
+      <div className="px-4 py-3">
+        <p className="text-white font-bold text-sm mb-0.5">{moment.title}</p>
+        {moment.description && (
+          <p className="text-white/60 text-sm leading-relaxed">{moment.description}</p>
+        )}
       </div>
-    </motion.div>
+
+      {/* ── Actions bar ── */}
+      <div className="flex items-center justify-between px-4 pb-3">
+        <div className="flex items-center gap-4">
+          <motion.button
+            whileTap={{ scale: 1.3 }}
+            onClick={handleLike}
+            className={`flex items-center gap-1.5 transition-all ${isLiked ? "text-red-500" : "text-white/50 hover:text-white/80"}`}
+          >
+            <Heart size={22} className={isLiked ? "fill-red-500" : ""} />
+            <span className="text-sm font-bold">{likes.length > 0 ? likes.length : ""}</span>
+          </motion.button>
+
+          <motion.button
+            whileTap={{ scale: 1.2 }}
+            onClick={() => setShowComments(!showComments)}
+            className={`flex items-center gap-1.5 transition-all ${showComments ? "text-blue-400" : "text-white/50 hover:text-white/80"}`}
+          >
+            <MessageCircle size={22} className={showComments ? "fill-blue-400/30" : ""} />
+            <span className="text-sm font-bold">{(comments?.length ?? 0) > 0 ? comments?.length : ""}</span>
+          </motion.button>
+        </div>
+
+        <Bookmark size={20} className="text-white/30 hover:text-white/70 transition-colors cursor-pointer" />
+      </div>
+
+      {/* Likes label */}
+      {likes.length > 0 && (
+        <div className="px-4 pb-1">
+          <span className="text-white/70 text-xs">❤️ {likes.join(" و ")}</span>
+        </div>
+      )}
+
+      {/* ── Comments ── */}
+      <AnimatePresence>
+        {showComments && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-3 border-t border-white/8 pt-3 space-y-2 max-h-52 overflow-y-auto">
+              {comments?.length === 0 && (
+                <p className="text-white/30 text-xs text-center py-2">لا تعليقات بعد — كن أول من يعلّق 💬</p>
+              )}
+              {comments?.map(c => (
+                <div key={c.id} className="flex gap-2 items-start">
+                  <Avatar name={c.author || "م"} size="sm" />
+                  <div className="bg-white/8 rounded-2xl px-3 py-2 flex-1">
+                    <span className="text-white/90 font-bold text-xs">{c.author} </span>
+                    <span className="text-white/65 text-xs">{c.content}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={handleComment} className="flex gap-2 px-4 pb-4 items-center">
+              <Avatar name={myName} size="sm" />
+              <input
+                value={commentText}
+                onChange={e => setCommentText(e.target.value)}
+                placeholder={t.addComment}
+                className="flex-1 bg-white/8 border border-white/10 text-white placeholder:text-white/30 rounded-2xl px-4 py-2 text-sm outline-none"
+              />
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                type="submit"
+                disabled={!commentText.trim()}
+                className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-30 flex-shrink-0 transition-all"
+                style={{ background: "var(--theme-accent)" }}
+              >
+                <Send size={15} style={{ color: "var(--theme-accent-text)" }} />
+              </motion.button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.article>
   );
 }
 
-export default function Moments() {
+/* ── New Post Modal ─────────────────────────────── */
+function NewPostModal({ onClose }: { onClose: () => void }) {
   const { t } = useLang();
   const { user } = useAuth();
   const myName = user?.username || "أنا";
-  const { data: moments, isLoading } = useMoments();
   const create = useCreateMoment();
-  const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -188,8 +336,7 @@ export default function Moments() {
         }
         const canvas = document.createElement("canvas");
         canvas.width = width; canvas.height = height;
-        const ctx = canvas.getContext("2d")!;
-        ctx.drawImage(img, 0, 0, width, height);
+        canvas.getContext("2d")!.drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL("image/jpeg", quality));
       };
       img.onerror = reject;
@@ -210,88 +357,170 @@ export default function Moments() {
       });
       const data = await r.json();
       if (r.ok) setImageUrl(data.url);
-    } catch {
-      // ignore
-    } finally {
-      setUploading(false);
-    }
+    } catch { /* ignore */ }
+    finally { setUploading(false); }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    create.mutate({ title, description: desc, author: myName, imageUrl: imageUrl || undefined });
-    setTitle(""); setDesc(""); setImageUrl(""); setImagePreview(""); setShowForm(false);
+    create.mutate({ title, description: desc || undefined, author: myName, imageUrl: imageUrl || undefined });
+    onClose();
   };
 
   return (
-    <div className="p-5 max-w-xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-end md:items-center justify-center"
+      style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <motion.div
+        initial={{ y: 80, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 80, opacity: 0 }}
+        transition={{ type: "spring", damping: 26, stiffness: 300 }}
+        className="w-full max-w-lg glass-strong rounded-t-3xl md:rounded-3xl overflow-hidden"
+        style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between mb-5">
-          <div className="flex items-center gap-3">
-            <Camera className="text-gold" size={26} />
-            <h1 className="text-2xl font-bold text-gold">{t.beautifulMoments}</h1>
-          </div>
-          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => setShowForm(!showForm)}
-            className="bg-gold text-blue-900 p-3 rounded-full font-bold shadow-lg hover:bg-yellow-400 transition-all">
-            {showForm ? <X size={18} /> : <Plus size={18} />}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+          <button onClick={onClose} className="text-white/50 hover:text-white transition-colors">
+            <X size={22} />
+          </button>
+          <h2 className="text-white font-black">لحظة جديدة</h2>
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            type="submit"
+            form="new-moment-form"
+            disabled={create.isPending || !title.trim() || uploading}
+            className="text-sm font-black px-4 py-1.5 rounded-full disabled:opacity-40 transition-all"
+            style={{ background: "var(--theme-accent)", color: "var(--theme-accent-text)" }}
+          >
+            {create.isPending ? "..." : "نشر"}
           </motion.button>
         </div>
 
-        {/* Form */}
-        <AnimatePresence>
-          {showForm && (
-            <motion.form initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
-              onSubmit={handleSubmit} className="glass rounded-2xl p-5 mb-5 overflow-hidden space-y-3">
-              {/* Image upload */}
-              <div
-                onClick={() => fileRef.current?.click()}
-                className="w-full h-40 rounded-xl border-2 border-dashed border-white/30 flex flex-col items-center justify-center cursor-pointer hover:border-gold transition-colors overflow-hidden relative"
-              >
-                {imagePreview ? (
-                  <img src={imagePreview} alt="" className="w-full h-full object-cover rounded-xl" />
-                ) : (
-                  <div className="text-center text-white/50">
-                    <ImagePlus size={32} className="mx-auto mb-2" />
-                    <p className="text-sm">انقر لرفع صورة</p>
-                    {uploading && <p className="text-xs text-gold mt-1">جارٍ الرفع...</p>}
-                  </div>
-                )}
-                {uploading && (
-                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                    <Loader2 className="animate-spin text-gold" size={28} />
-                  </div>
-                )}
+        <form id="new-moment-form" onSubmit={handleSubmit} className="p-5 space-y-4">
+          {/* User preview */}
+          <div className="flex items-center gap-3">
+            <Avatar name={myName} size="md" />
+            <span className="text-white font-semibold text-sm">{myName}</span>
+          </div>
+
+          {/* Image picker */}
+          <div
+            onClick={() => fileRef.current?.click()}
+            className="w-full h-52 rounded-2xl border-2 border-dashed border-white/20 flex flex-col items-center justify-center cursor-pointer hover:border-white/40 overflow-hidden relative transition-all"
+          >
+            {imagePreview ? (
+              <img src={imagePreview} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <div className="text-center text-white/40">
+                <div className="w-14 h-14 rounded-2xl bg-white/8 flex items-center justify-center mx-auto mb-3">
+                  <ImagePlus size={26} className="text-white/50" />
+                </div>
+                <p className="font-semibold text-sm">اضغط لإضافة صورة</p>
+                <p className="text-xs mt-1 text-white/25">اختياري</p>
               </div>
-              <input ref={fileRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
-
-              <input value={title} onChange={e => setTitle(e.target.value)} placeholder={t.momentTitle}
-                className="w-full bg-white/10 text-white placeholder:text-white/40 rounded-xl px-4 py-3 border border-white/20 focus:border-gold outline-none" />
-              <textarea value={desc} onChange={e => setDesc(e.target.value)} placeholder={t.momentDesc} rows={2}
-                className="w-full bg-white/10 text-white placeholder:text-white/40 rounded-xl px-4 py-3 border border-white/20 focus:border-gold outline-none resize-none" />
-              <button type="submit" disabled={create.isPending || !title.trim() || uploading}
-                className="w-full bg-gold text-blue-900 font-bold py-3 rounded-xl hover:bg-yellow-400 transition-all disabled:opacity-50">
-                {create.isPending ? "جارٍ الحفظ..." : t.saveMoment}
-              </button>
-            </motion.form>
-          )}
-        </AnimatePresence>
-
-        {/* Moments feed */}
-        {isLoading ? (
-          <div className="flex justify-center py-10"><Loader2 className="animate-spin text-gold" size={32} /></div>
-        ) : moments?.length === 0 ? (
-          <div className="text-center py-12">
-            <Camera size={48} className="text-white/20 mx-auto mb-3" />
-            <p className="text-white/40">{t.noMoments}</p>
+            )}
+            {uploading && (
+              <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                <div className="flex items-center gap-2 text-white">
+                  <Loader2 size={20} className="animate-spin" />
+                  <span className="text-sm">جارٍ الرفع...</span>
+                </div>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="space-y-5">
-            {moments?.map(m => <MomentCard key={m.id} moment={m} />)}
-          </div>
-        )}
+          <input ref={fileRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+
+          <input
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            placeholder="عنوان اللحظة... ✨"
+            className="w-full bg-white/8 border border-white/12 text-white placeholder:text-white/30 rounded-2xl px-4 py-3 text-sm outline-none"
+          />
+          <textarea
+            value={desc}
+            onChange={e => setDesc(e.target.value)}
+            placeholder="اكتب وصفاً... 💙"
+            rows={3}
+            className="w-full bg-white/8 border border-white/12 text-white placeholder:text-white/30 rounded-2xl px-4 py-3 text-sm outline-none resize-none"
+          />
+        </form>
       </motion.div>
+    </motion.div>
+  );
+}
+
+/* ── Main Moments Page ──────────────────────────── */
+export default function Moments() {
+  const { data: moments, isLoading } = useMoments();
+  const [showNew, setShowNew] = useState(false);
+
+  return (
+    <div className="relative min-h-screen">
+      {/* Header */}
+      <div
+        className="hidden md:flex items-center justify-between px-6 py-4 sticky top-0 z-20"
+        style={{ background: "rgba(0,0,0,0.3)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}
+      >
+        <div className="flex items-center gap-3">
+          <Camera size={22} className="text-pink-400" />
+          <h1 className="text-white font-black text-xl">لحظاتنا</h1>
+        </div>
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={() => setShowNew(true)}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm shadow-lg"
+          style={{ background: "var(--theme-accent)", color: "var(--theme-accent-text)" }}
+        >
+          <Plus size={17} /> لحظة جديدة
+        </motion.button>
+      </div>
+
+      {/* FAB (mobile) */}
+      <motion.button
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.9 }}
+        animate={{ scale: [1, 1.06, 1] }}
+        transition={{ duration: 2.5, repeat: Infinity }}
+        onClick={() => setShowNew(true)}
+        className="md:hidden fixed bottom-24 end-5 z-40 w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl"
+        style={{
+          background: "linear-gradient(135deg, #f472b6, #ec4899)",
+          boxShadow: "0 0 25px rgba(236,72,153,0.5), 0 4px 15px rgba(0,0,0,0.4)",
+        }}
+      >
+        <Plus size={26} className="text-white" />
+      </motion.button>
+
+      {/* Feed */}
+      <div className="max-w-lg mx-auto px-4 py-5 space-y-5">
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-24 gap-3">
+            <Loader2 size={32} className="animate-spin text-pink-400" />
+            <span className="text-white/40 text-sm">جارٍ التحميل...</span>
+          </div>
+        ) : moments?.length === 0 ? (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-24">
+            <div className="text-6xl mb-4">📸</div>
+            <p className="text-white/50 font-semibold">لا توجد لحظات بعد</p>
+            <p className="text-white/25 text-sm mt-1">أضف أولى لحظاتكما معاً 💙</p>
+          </motion.div>
+        ) : (
+          moments?.map((m, i) => <MomentCard key={m.id} moment={m} index={i} />)
+        )}
+      </div>
+
+      {/* New Post Modal */}
+      <AnimatePresence>
+        {showNew && <NewPostModal onClose={() => setShowNew(false)} />}
+      </AnimatePresence>
     </div>
   );
 }

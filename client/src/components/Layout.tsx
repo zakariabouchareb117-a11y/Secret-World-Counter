@@ -1,113 +1,112 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, BookOpen, Camera, Star, MessageCircle, Settings, LogOut, Menu, Globe, Heart, ChevronRight } from "lucide-react";
+import {
+  Home, BookOpen, Camera, Star, MessageCircle,
+  Settings, LogOut, Globe, Heart, User,
+} from "lucide-react";
 import { useLang } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { FloatingParticles } from "./FloatingParticles";
 
-const NAV_ICONS = {
-  home: Home,
-  notes: BookOpen,
-  moments: Camera,
-  wishes: Star,
-  chat: MessageCircle,
-  settings: Settings,
-};
-
+/* ── nav config ─────────────────────────────────── */
 const NAV_GRADIENTS: Record<string, string> = {
-  "/home":     "from-blue-400 to-blue-600",
-  "/notes":    "from-purple-400 to-purple-600",
+  "/home":     "from-blue-400 to-indigo-600",
+  "/notes":    "from-violet-400 to-purple-600",
   "/moments":  "from-pink-400 to-rose-600",
   "/wishes":   "from-yellow-400 to-amber-600",
-  "/chat":     "from-cyan-400 to-blue-500",
+  "/chat":     "from-teal-400 to-cyan-600",
   "/settings": "from-slate-400 to-slate-600",
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { t, lang, setLang } = useLang();
   const { user, logout } = useAuth();
   const { theme } = useTheme();
   const isRtl = lang === "ar";
 
-  const navItems = [
-    { path: "/home",     icon: NAV_ICONS.home,     label: t.home },
-    { path: "/notes",    icon: NAV_ICONS.notes,    label: t.notes },
-    { path: "/moments",  icon: NAV_ICONS.moments,  label: t.moments },
-    { path: "/wishes",   icon: NAV_ICONS.wishes,   label: t.wishes },
-    { path: "/chat",     icon: NAV_ICONS.chat,     label: t.chat },
-    { path: "/settings", icon: NAV_ICONS.settings, label: t.settings },
+  const bottomNav = [
+    { path: "/home",    icon: Home,          label: t.home },
+    { path: "/notes",   icon: BookOpen,      label: t.notes },
+    { path: "/moments", icon: Camera,        label: t.moments, featured: true },
+    { path: "/wishes",  icon: Star,          label: t.wishes },
+    { path: "/chat",    icon: MessageCircle, label: t.chat },
+  ];
+
+  const sideNav = [
+    ...bottomNav,
+    { path: "/settings", icon: Settings, label: t.settings },
   ];
 
   const toggleLang = () => setLang(lang === "ar" ? "tr" : "ar");
 
+  /* ── Desktop Sidebar ─────────────────────────── */
   const SidebarContent = () => (
-    <div className="flex flex-col h-full">
-      {/* Logo/Brand */}
-      <div className="px-4 py-6 text-center border-b border-white/10">
-        <motion.div
-          animate={{ scale: [1, 1.12, 1], rotate: [0, -5, 5, 0] }}
-          transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-          className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/10 border border-white/20 mb-3 shadow-lg"
-          style={{ boxShadow: `0 0 25px ${theme.accent}33` }}
-        >
-          <Heart size={28} className="fill-gold text-gold" style={{ filter: `drop-shadow(0 0 8px ${theme.accent}88)` }} />
-        </motion.div>
-        <h1 className="text-gold font-black text-sm leading-tight text-shadow-gold">{t.appName}</h1>
-        {user && (
+    <div className="flex flex-col h-full py-4">
+      {/* Brand */}
+      <div className="px-5 mb-6">
+        <div className="flex items-center gap-3">
           <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="mt-3 flex items-center justify-center gap-2 bg-white/8 rounded-xl px-3 py-1.5"
+            animate={{ scale: [1, 1.15, 1] }}
+            transition={{ duration: 3, repeat: Infinity }}
+            className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg"
+            style={{ background: `linear-gradient(135deg, ${theme.accent}cc, ${theme.accent}88)`, boxShadow: `0 0 20px ${theme.accent}44` }}
           >
-            <div
-              className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-400 to-pink-500 flex items-center justify-center text-white text-xs font-black shadow-md"
-            >
-              {user.username[0].toUpperCase()}
-            </div>
-            <span className="text-white/65 text-xs font-medium truncate max-w-[90px]">{user.username}</span>
+            <Heart size={20} className="fill-white text-white" />
           </motion.div>
-        )}
+          <div>
+            <div className="text-white font-black text-sm leading-tight">{t.appName}</div>
+            {user && <div className="text-white/40 text-xs">{user.username}</div>}
+          </div>
+        </div>
       </div>
 
-      {/* Nav items */}
-      <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        {navItems.map((item, idx) => {
+      {/* User profile pill */}
+      {user && (
+        <div className="mx-3 mb-5 p-3 rounded-2xl" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}>
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 via-pink-500 to-rose-500 flex items-center justify-center text-white font-black text-sm shadow-lg">
+                {user.username[0].toUpperCase()}
+              </div>
+              <div className="absolute bottom-0 end-0 w-3 h-3 bg-green-400 rounded-full border-2 border-black/30 shadow" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-white font-bold text-sm truncate">{user.username}</div>
+              <div className="text-green-400 text-xs">متصل الآن</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Nav */}
+      <nav className="flex-1 px-3 space-y-0.5">
+        {sideNav.map((item) => {
           const isActive = location === item.path;
           const Icon = item.icon;
           const grad = NAV_GRADIENTS[item.path];
           return (
             <Link key={item.path} href={item.path}>
               <motion.div
-                initial={{ opacity: 0, x: isRtl ? 20 : -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: idx * 0.05 }}
-                whileHover={{ x: isRtl ? -3 : 3, backgroundColor: "rgba(255,255,255,0.1)" }}
+                whileHover={{ x: isRtl ? -4 : 4 }}
                 whileTap={{ scale: 0.97 }}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all text-sm relative overflow-hidden group`}
-                style={isActive ? { backgroundColor: `${theme.accent}22`, border: `1px solid ${theme.accent}44` } : { border: "1px solid transparent" }}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all relative group"
+                style={isActive
+                  ? { background: `${theme.accent}1A`, border: `1px solid ${theme.accent}33` }
+                  : { border: "1px solid transparent" }
+                }
               >
-                {isActive && (
-                  <motion.div
-                    layoutId="activeIndicator"
-                    className="absolute inset-0 rounded-xl"
-                    style={{ backgroundColor: `${theme.accent}18` }}
-                  />
-                )}
-                <div className={`relative w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-all duration-300 ${isActive ? `bg-gradient-to-br ${grad} shadow-md` : "bg-white/8 group-hover:bg-white/15"}`}>
-                  <Icon size={17} className={isActive ? "text-white" : "text-white/60 group-hover:text-white"} />
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all ${isActive ? `bg-gradient-to-br ${grad} shadow-md` : "bg-white/8 group-hover:bg-white/14"}`}>
+                  <Icon size={18} className={isActive ? "text-white" : "text-white/55 group-hover:text-white"} />
                 </div>
-                <span className={`relative font-semibold transition-colors ${isActive ? "text-white" : "text-white/55 group-hover:text-white/90"}`}>
+                <span className={`text-sm font-semibold transition-colors ${isActive ? "text-white" : "text-white/50 group-hover:text-white/85"}`}>
                   {item.label}
                 </span>
                 {isActive && (
-                  <div className="relative ms-auto">
-                    <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: theme.accent }} />
-                  </div>
+                  <div className="ms-auto w-1.5 h-1.5 rounded-full" style={{ background: theme.accent }} />
                 )}
               </motion.div>
             </Link>
@@ -116,117 +115,182 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Bottom actions */}
-      <div className="px-3 pb-4 pt-3 border-t border-white/10 space-y-0.5">
-        <motion.button
-          whileHover={{ x: isRtl ? -3 : 3 }}
-          whileTap={{ scale: 0.97 }}
-          onClick={toggleLang}
-          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-white/55 hover:bg-white/10 hover:text-white transition-all text-sm group"
-        >
-          <div className="w-8 h-8 rounded-lg bg-white/8 group-hover:bg-white/15 flex items-center justify-center flex-shrink-0 transition-all">
-            <Globe size={16} className="text-white/60 group-hover:text-white" />
-          </div>
-          <span className="font-medium">{lang === "ar" ? "🇹🇷 Türkçe" : "🇸🇦 العربية"}</span>
-        </motion.button>
-        <motion.button
-          whileHover={{ x: isRtl ? -3 : 3 }}
-          whileTap={{ scale: 0.97 }}
-          onClick={logout}
-          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-red-400/70 hover:bg-red-500/10 hover:text-red-300 transition-all text-sm group"
-        >
-          <div className="w-8 h-8 rounded-lg bg-red-500/10 group-hover:bg-red-500/20 flex items-center justify-center flex-shrink-0 transition-all">
-            <LogOut size={16} className="text-red-400/70 group-hover:text-red-300" />
-          </div>
-          <span className="font-medium">{t.logout}</span>
-        </motion.button>
+      <div className="px-3 pt-3 mt-3 border-t border-white/8 space-y-0.5">
+        <button onClick={toggleLang} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-white/45 hover:bg-white/8 hover:text-white/80 transition-all text-sm">
+          <Globe size={17} />
+          <span>{lang === "ar" ? "🇹🇷 Türkçe" : "🇸🇦 العربية"}</span>
+        </button>
+        <button onClick={logout} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-red-400/60 hover:bg-red-500/10 hover:text-red-400 transition-all text-sm">
+          <LogOut size={17} />
+          <span>{t.logout}</span>
+        </button>
       </div>
     </div>
   );
 
+  /* ── Page header (mobile) ────────────────────── */
+  const pageTitle: Record<string, string> = {
+    "/home":     t.appName,
+    "/notes":    t.privateNotes,
+    "/moments":  t.beautifulMoments,
+    "/wishes":   t.ourWishes,
+    "/chat":     t.privateChat,
+    "/settings": t.settingsTitle,
+  };
+
   return (
-    <div className="min-h-screen flex" dir={isRtl ? "rtl" : "ltr"}>
-      {/* Floating particles (behind everything) */}
+    <div className="min-h-screen" dir={isRtl ? "rtl" : "ltr"}>
       <FloatingParticles />
 
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-56 flex-shrink-0 relative z-10" style={{ background: "rgba(0,0,0,0.35)", backdropFilter: "blur(24px)", borderRight: "1px solid rgba(255,255,255,0.08)" }}>
-        <SidebarContent />
-      </aside>
-
-      {/* Mobile overlay backdrop */}
-      <AnimatePresence>
-        {sidebarOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/65 backdrop-blur-sm z-30 md:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Mobile Sidebar */}
-      <AnimatePresence>
-        {sidebarOpen && (
-          <motion.div
-            initial={{ x: isRtl ? "100%" : "-100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: isRtl ? "100%" : "-100%" }}
-            transition={{ type: "spring", damping: 28, stiffness: 260 }}
-            className={`fixed top-0 ${isRtl ? "right-0" : "left-0"} h-full w-60 z-40 md:hidden`}
-            style={{ background: "rgba(10,20,50,0.97)", backdropFilter: "blur(30px)", borderRight: "1px solid rgba(255,255,255,0.1)" }}
-          >
-            <SidebarContent />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0 relative z-10">
-        {/* Mobile top bar */}
-        <div
-          className="md:hidden flex items-center justify-between px-4 py-3 sticky top-0 z-20"
-          style={{ background: "rgba(0,0,0,0.4)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.08)" }}
+      {/* ── Desktop layout ──────────────────────── */}
+      <div className="hidden md:flex min-h-screen">
+        <aside
+          className="w-60 flex-shrink-0 flex flex-col relative z-10"
+          style={{ background: "rgba(0,0,0,0.38)", backdropFilter: "blur(28px) saturate(180%)", borderInlineEnd: "1px solid rgba(255,255,255,0.07)" }}
         >
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setSidebarOpen(true)}
-            className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 transition-all"
-          >
-            <Menu size={20} />
-          </motion.button>
-
-          <div className="flex items-center gap-2">
-            <Heart size={16} className="fill-gold text-gold" style={{ filter: `drop-shadow(0 0 5px ${theme.accent})` }} />
-            <span className="text-gold font-black text-sm text-shadow-gold">{t.appName}</span>
-            <Heart size={16} className="fill-gold text-gold" style={{ filter: `drop-shadow(0 0 5px ${theme.accent})` }} />
-          </div>
-
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={toggleLang}
-            className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 text-white/70 hover:bg-white/20 transition-all"
-          >
-            <Globe size={17} />
-          </motion.button>
-        </div>
-
-        {/* Page content */}
-        <main className="flex-1 overflow-auto">
+          <SidebarContent />
+        </aside>
+        <main className="flex-1 relative z-10 overflow-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={location}
-              initial={{ opacity: 0, y: 16, scale: 0.99 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.99 }}
-              transition={{ duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] }}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22 }}
               className="h-full"
             >
               {children}
             </motion.div>
           </AnimatePresence>
         </main>
+      </div>
+
+      {/* ── Mobile layout ───────────────────────── */}
+      <div className="flex flex-col md:hidden min-h-screen relative z-10">
+        {/* Top bar */}
+        <div
+          className="flex items-center justify-between px-4 py-3 sticky top-0 z-30 flex-shrink-0"
+          style={{ background: "rgba(0,0,0,0.45)", backdropFilter: "blur(24px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}
+        >
+          <button onClick={toggleLang} className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/8 text-white/60 hover:bg-white/15 transition-all">
+            <Globe size={17} />
+          </button>
+
+          <div className="flex items-center gap-2">
+            <Heart size={15} className="fill-gold text-gold" style={{ filter: `drop-shadow(0 0 5px ${theme.accent})` }} />
+            <span className="text-white font-black text-sm" style={{ textShadow: `0 0 12px ${theme.accent}80` }}>
+              {pageTitle[location] || t.appName}
+            </span>
+            <Heart size={15} className="fill-gold text-gold" style={{ filter: `drop-shadow(0 0 5px ${theme.accent})` }} />
+          </div>
+
+          <Link href="/settings">
+            <div className="w-9 h-9 flex items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-pink-500 text-white font-black text-sm shadow-md">
+              {user?.username[0].toUpperCase() ?? "?"}
+            </div>
+          </Link>
+        </div>
+
+        {/* Page content */}
+        <main className="flex-1 overflow-auto pb-20">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={location}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        {/* Bottom Nav Bar */}
+        <div
+          className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around px-2 pb-safe"
+          style={{
+            background: "rgba(0,0,0,0.75)",
+            backdropFilter: "blur(30px) saturate(200%)",
+            borderTop: "1px solid rgba(255,255,255,0.08)",
+            paddingBottom: "max(8px, env(safe-area-inset-bottom))",
+            paddingTop: "10px",
+          }}
+        >
+          {bottomNav.map((item) => {
+            const isActive = location === item.path;
+            const Icon = item.icon;
+            const grad = NAV_GRADIENTS[item.path];
+
+            if (item.featured) {
+              return (
+                <Link key={item.path} href={item.path}>
+                  <motion.div
+                    whileTap={{ scale: 0.9 }}
+                    className="relative -mt-7 flex flex-col items-center"
+                  >
+                    <div
+                      className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-xl bg-gradient-to-br ${grad}`}
+                      style={{ boxShadow: isActive ? `0 0 20px rgba(236,72,153,0.5), 0 4px 15px rgba(0,0,0,0.4)` : "0 4px 15px rgba(0,0,0,0.4)" }}
+                    >
+                      <Icon size={26} className="text-white" />
+                    </div>
+                    <span className="text-[10px] text-white/60 mt-1 font-medium">{item.label}</span>
+                  </motion.div>
+                </Link>
+              );
+            }
+
+            return (
+              <Link key={item.path} href={item.path}>
+                <motion.div
+                  whileTap={{ scale: 0.88 }}
+                  className="flex flex-col items-center gap-1 px-3 py-1 rounded-xl"
+                >
+                  <div className="relative">
+                    <div className={`w-7 h-7 flex items-center justify-center transition-all`}>
+                      <Icon
+                        size={22}
+                        className={isActive ? "text-white" : "text-white/40"}
+                        style={isActive ? { filter: `drop-shadow(0 0 6px ${theme.accent})` } : {}}
+                      />
+                    </div>
+                    {isActive && (
+                      <motion.div
+                        layoutId="bottomIndicator"
+                        className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full"
+                        style={{ background: theme.accent }}
+                      />
+                    )}
+                  </div>
+                  <span className={`text-[10px] font-semibold transition-colors ${isActive ? "text-white" : "text-white/35"}`}>
+                    {item.label}
+                  </span>
+                </motion.div>
+              </Link>
+            );
+          })}
+
+          {/* Settings icon */}
+          <Link href="/settings">
+            <motion.div
+              whileTap={{ scale: 0.88 }}
+              className="flex flex-col items-center gap-1 px-3 py-1 rounded-xl"
+            >
+              <div className="w-7 h-7 flex items-center justify-center">
+                <Settings
+                  size={22}
+                  className={location === "/settings" ? "text-white" : "text-white/40"}
+                  style={location === "/settings" ? { filter: `drop-shadow(0 0 6px ${theme.accent})` } : {}}
+                />
+              </div>
+              <span className={`text-[10px] font-semibold transition-colors ${location === "/settings" ? "text-white" : "text-white/35"}`}>
+                {t.settings}
+              </span>
+            </motion.div>
+          </Link>
+        </div>
       </div>
     </div>
   );
