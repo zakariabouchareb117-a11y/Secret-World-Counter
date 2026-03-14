@@ -44,6 +44,7 @@ export const messages = pgTable("messages", {
   replyToContent: text("reply_to_content"),
   replyToAuthor: text("reply_to_author"),
   deleted: boolean("deleted").default(false),
+  readAt: timestamp("read_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

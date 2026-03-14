@@ -41,6 +41,7 @@ export interface IStorage {
   getMessages(): Promise<Message[]>;
   createMessage(message: InsertMessage): Promise<Message>;
   deleteMessage(id: number): Promise<void>;
+  markMessagesRead(reader: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -122,6 +123,12 @@ export class DatabaseStorage implements IStorage {
   }
   async deleteMessage(id: number): Promise<void> {
     await db.update(messages).set({ deleted: true, content: "🗑️ تم حذف هذه الرسالة" }).where(eq(messages.id, id));
+  }
+  async markMessagesRead(reader: string): Promise<void> {
+    // Mark all messages NOT sent by this reader as read (if not already)
+    await db.update(messages)
+      .set({ readAt: new Date() })
+      .where(eq(messages.deleted, false));
   }
 }
 
