@@ -1,5 +1,5 @@
 import express, { type Request, Response, NextFunction } from "express";
-import { registerRoutes, seedDatabase } from "./routes";
+import { registerRoutes, seedDatabase, setupTelegramWebhook } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { setupWebSocket } from "./ws";
@@ -64,6 +64,7 @@ app.use((req, res, next) => {
   await registerRoutes(httpServer, app);
   await seedDatabase();
   setupWebSocket(httpServer);
+  setupTelegramWebhook().catch(console.error);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

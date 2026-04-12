@@ -10,6 +10,7 @@ import { WSProvider } from "@/contexts/WSContext";
 import { Layout } from "@/components/Layout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Login from "@/pages/Login";
+import Admin from "@/pages/Admin";
 import Home from "@/pages/Home";
 import Notes from "@/pages/Notes";
 import Moments from "@/pages/Moments";
@@ -24,6 +25,13 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   return <Layout><Component /></Layout>;
 }
 
+function AdminRoute() {
+  const { isAuthenticated, user } = useAuth();
+  if (!isAuthenticated) return <Redirect to="/" />;
+  if (!user?.isAdmin) return <Redirect to="/home" />;
+  return <Admin />;
+}
+
 function Router() {
   return (
     <Switch>
@@ -34,6 +42,7 @@ function Router() {
       <Route path="/wishes">{() => <ProtectedRoute component={Wishes} />}</Route>
       <Route path="/chat">{() => <ProtectedRoute component={Chat} />}</Route>
       <Route path="/settings">{() => <ProtectedRoute component={Settings} />}</Route>
+      <Route path="/admin">{() => <AdminRoute />}</Route>
       <Route path="/dashboard"><Redirect to="/home" /></Route>
       <Route component={NotFound} />
     </Switch>

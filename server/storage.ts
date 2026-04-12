@@ -14,7 +14,14 @@ export interface IStorage {
   // Users
   getUserByEmail(email: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserById(id: number): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+
+  // Admin
+  getAllUsers(): Promise<User[]>;
+  updateUserStatus(id: number, status: string): Promise<User | undefined>;
+  ensureAdminExists(): Promise<void>;
+  isUserAdmin(id: number): Promise<boolean>;
 
   // Notes
   getNotes(): Promise<Note[]>;
@@ -53,9 +60,36 @@ export class DatabaseStorage implements IStorage {
     const [u] = await db.select().from(users).where(eq(users.username, username));
     return u;
   }
+  async getUserById(id: number): Promise<User | undefined> {
+    const [u] = await db.select().from(users).where(eq(users.id, id));
+    return u;
+  }
   async createUser(user: InsertUser): Promise<User> {
     const [u] = await db.insert(users).values(user).returning();
     return u;
+  }
+
+  // ── Admin ─────────────────────────────────────────
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users).orderBy(desc(users.createdAt));
+  }
+  async updateUserStatus(id: number, status: string): Promise<User | undefined> {
+    const [u] = await db.update(users).set({ status }).where(eq(users.id, id)).returning();
+    return u;
+  }
+  async isUserAdmin(id: number): Promise<boolean> {
+    const [u] = await db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, id));
+    return u?.isAdmin === true;
+  }
+  async ensureAdminExists(): Promise<void> {
+    // Make first user an admin if no admin exists
+    const allUsers = await db.select().from(users);
+    const hasAdmin = allUsers.some(u => u.isAdmin);
+    if (!hasAdmin && allUsers.length > 0) {
+      await db.update(users)
+        .set({ isAdmin: true, status: "approved" })
+        .where(eq(users.id, allUsers[0].id));
+    }
   }
 
   async getNotes(): Promise<Note[]> {
@@ -125,7 +159,6 @@ export class DatabaseStorage implements IStorage {
     await db.update(messages).set({ deleted: true, content: "🗑️ تم حذف هذه الرسالة" }).where(eq(messages.id, id));
   }
   async markMessagesRead(reader: string): Promise<void> {
-    // Mark all messages NOT sent by this reader as read (if not already)
     await db.update(messages)
       .set({ readAt: new Date() })
       .where(eq(messages.deleted, false));

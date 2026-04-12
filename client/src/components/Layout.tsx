@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Home, BookOpen, Camera, Star, MessageCircle,
-  Settings, LogOut, Globe, Heart, User,
+  Settings, LogOut, Globe, Heart, User, Shield,
 } from "lucide-react";
 import { useLang } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -117,6 +117,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Bottom actions */}
       <div className="px-3 pt-3 mt-3 border-t border-white/8 space-y-0.5">
+        {user?.isAdmin && (
+          <Link href="/admin">
+            <div className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl cursor-pointer transition-all"
+              style={location === "/admin"
+                ? { background: `${theme.accent}1A`, border: `1px solid ${theme.accent}33`, color: theme.accent }
+                : { color: "rgba(255,215,0,0.6)" }
+              }
+            >
+              <Shield size={17} />
+              <span className="text-sm font-semibold">لوحة التحكم</span>
+            </div>
+          </Link>
+        )}
         <button onClick={toggleLang} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-white/45 hover:bg-white/8 hover:text-white/80 transition-all text-sm">
           <Globe size={17} />
           <span>{lang === "ar" ? "🇹🇷 Türkçe" : "🇸🇦 العربية"}</span>
