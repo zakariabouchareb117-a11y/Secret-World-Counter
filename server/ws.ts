@@ -89,8 +89,11 @@ export function setupWebSocket(httpServer: Server) {
 
         case "delete": {
           if (!client.username) break;
-          await storage.deleteMessage(event.messageId);
-          broadcastAll({ type: "delete", messageId: event.messageId });
+          // Reject invalid IDs (optimistic/negative IDs never exist in DB)
+          const mid = event.messageId;
+          if (!Number.isInteger(mid) || mid <= 0 || mid > 2_147_483_647) break;
+          await storage.deleteMessage(mid);
+          broadcastAll({ type: "delete", messageId: mid });
           break;
         }
 
