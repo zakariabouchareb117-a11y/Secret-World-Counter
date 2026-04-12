@@ -1,14 +1,17 @@
 import { db } from "./db";
 import {
-  users, notes, wishes, moments, messages, comments,
+  users, notes, wishes, moments, messages, comments, stories, savedMoments, notifications,
   type User, type InsertUser,
   type Note, type InsertNote,
   type Wish, type InsertWish,
   type Moment, type InsertMoment,
   type Message, type InsertMessage,
-  type Comment, type InsertComment
+  type Comment, type InsertComment,
+  type Story, type InsertStory,
+  type SavedMoment,
+  type Notification, type InsertNotification,
 } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, gt } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -16,6 +19,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserById(id: number): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUserProfile(id: number, bio: string, avatarUrl?: string): Promise<User | undefined>;
 
   // Admin
   getAllUsers(): Promise<User[]>;
@@ -49,6 +53,25 @@ export interface IStorage {
   createMessage(message: InsertMessage): Promise<Message>;
   deleteMessage(id: number): Promise<void>;
   markMessagesRead(reader: string): Promise<void>;
+  updateMessageReactions(id: number, reactions: string): Promise<Message | undefined>;
+
+  // Stories
+  getActiveStories(): Promise<Story[]>;
+  createStory(story: InsertStory): Promise<Story>;
+  viewStory(id: number, username: string): Promise<void>;
+  deleteExpiredStories(): Promise<void>;
+
+  // Saved Moments
+  getSavedMoments(username: string): Promise<SavedMoment[]>;
+  saveMoment(username: string, momentId: number): Promise<SavedMoment>;
+  unsaveMoment(username: string, momentId: number): Promise<void>;
+  isMomentSaved(username: string, momentId: number): Promise<boolean>;
+
+  // Notifications
+  getNotifications(toUser: string): Promise<Notification[]>;
+  createNotification(notif: InsertNotification): Promise<Notification>;
+  markNotificationsRead(toUser: string): Promise<void>;
+  getUnreadNotificationCount(toUser: string): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -68,8 +91,13 @@ export class DatabaseStorage implements IStorage {
     const [u] = await db.insert(users).values(user).returning();
     return u;
   }
+  async updateUserProfile(id: number, bio: string, avatarUrl?: string): Promise<User | undefined> {
+    const updateData: Partial<User> = { bio };
+    if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
+    const [u] = await db.update(users).set(updateData).where(eq(users.id, id)).returning();
+    return u;
+  }
 
-  // ── Admin ─────────────────────────────────────────
   async getAllUsers(): Promise<User[]> {
     return db.select().from(users).orderBy(desc(users.createdAt));
   }
@@ -82,13 +110,10 @@ export class DatabaseStorage implements IStorage {
     return u?.isAdmin === true;
   }
   async ensureAdminExists(): Promise<void> {
-    // Make first user an admin if no admin exists
     const allUsers = await db.select().from(users);
     const hasAdmin = allUsers.some(u => u.isAdmin);
     if (!hasAdmin && allUsers.length > 0) {
-      await db.update(users)
-        .set({ isAdmin: true, status: "approved" })
-        .where(eq(users.id, allUsers[0].id));
+      await db.update(users).set({ isAdmin: true, status: "approved" }).where(eq(users.id, allUsers[0].id));
     }
   }
 
@@ -137,6 +162,7 @@ export class DatabaseStorage implements IStorage {
   }
   async deleteMoment(id: number): Promise<void> {
     await db.delete(comments).where(eq(comments.momentId, id));
+    await db.delete(savedMoments).where(eq(savedMoments.momentId, id));
     await db.delete(moments).where(eq(moments.id, id));
   }
 
@@ -159,9 +185,60 @@ export class DatabaseStorage implements IStorage {
     await db.update(messages).set({ deleted: true, content: "🗑️ تم حذف هذه الرسالة" }).where(eq(messages.id, id));
   }
   async markMessagesRead(reader: string): Promise<void> {
-    await db.update(messages)
-      .set({ readAt: new Date() })
-      .where(eq(messages.deleted, false));
+    await db.update(messages).set({ readAt: new Date() }).where(eq(messages.deleted, false));
+  }
+  async updateMessageReactions(id: number, reactions: string): Promise<Message | undefined> {
+    const [msg] = await db.update(messages).set({ reactions }).where(eq(messages.id, id)).returning();
+    return msg;
+  }
+
+  async getActiveStories(): Promise<Story[]> {
+    return await db.select().from(stories).where(gt(stories.expiresAt, new Date())).orderBy(desc(stories.createdAt));
+  }
+  async createStory(story: InsertStory): Promise<Story> {
+    const [s] = await db.insert(stories).values(story).returning();
+    return s;
+  }
+  async viewStory(id: number, username: string): Promise<void> {
+    const [s] = await db.select().from(stories).where(eq(stories.id, id));
+    if (!s) return;
+    const viewedBy = s.viewedBy ?? [];
+    if (!viewedBy.includes(username)) {
+      await db.update(stories).set({ viewedBy: [...viewedBy, username] }).where(eq(stories.id, id));
+    }
+  }
+  async deleteExpiredStories(): Promise<void> {
+    await db.delete(stories);
+  }
+
+  async getSavedMoments(username: string): Promise<SavedMoment[]> {
+    return await db.select().from(savedMoments).where(eq(savedMoments.username, username)).orderBy(desc(savedMoments.createdAt));
+  }
+  async saveMoment(username: string, momentId: number): Promise<SavedMoment> {
+    const [s] = await db.insert(savedMoments).values({ username, momentId }).returning();
+    return s;
+  }
+  async unsaveMoment(username: string, momentId: number): Promise<void> {
+    await db.delete(savedMoments).where(and(eq(savedMoments.username, username), eq(savedMoments.momentId, momentId)));
+  }
+  async isMomentSaved(username: string, momentId: number): Promise<boolean> {
+    const [s] = await db.select().from(savedMoments).where(and(eq(savedMoments.username, username), eq(savedMoments.momentId, momentId)));
+    return !!s;
+  }
+
+  async getNotifications(toUser: string): Promise<Notification[]> {
+    return await db.select().from(notifications).where(eq(notifications.toUser, toUser)).orderBy(desc(notifications.createdAt));
+  }
+  async createNotification(notif: InsertNotification): Promise<Notification> {
+    const [n] = await db.insert(notifications).values(notif).returning();
+    return n;
+  }
+  async markNotificationsRead(toUser: string): Promise<void> {
+    await db.update(notifications).set({ read: true }).where(eq(notifications.toUser, toUser));
+  }
+  async getUnreadNotificationCount(toUser: string): Promise<number> {
+    const all = await db.select().from(notifications).where(and(eq(notifications.toUser, toUser), eq(notifications.read, false)));
+    return all.length;
   }
 }
 
