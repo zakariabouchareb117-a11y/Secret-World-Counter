@@ -1,13 +1,48 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 
+// ── Simple in-memory Rate Limiter ─────────────────────────────
+const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+
+function rateLimit(maxRequests: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const key = req.ip || "unknown";
+    const now = Date.now();
+    const entry = rateLimitStore.get(key);
+
+    if (!entry || now > entry.resetAt) {
+      rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+
+    entry.count++;
+    if (entry.count > maxRequests) {
+      return res.status(429).json({ message: "طلبات كثيرة، حاول لاحقاً." });
+    }
+    next();
+  };
+}
+
+// Clean up old entries every 10 minutes
+setInterval(() => {
+  const now = Date.now();
+  rateLimitStore.forEach((v, k) => { if (now > v.resetAt) rateLimitStore.delete(k); });
+}, 600_000);
+
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
 
+  // ── Security headers ──────────────────────────────────────
+  app.use("/api", (_, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    next();
+  });
+
   // ── AUTH ──────────────────────────────────────────────────
-  app.post("/api/register", async (req, res) => {
+  app.post("/api/register", rateLimit(5, 60_000), async (req, res) => {
     try {
       const { username, email, password } = z.object({
         username: z.string().min(2).max(30),
@@ -30,7 +65,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  app.post("/api/login", async (req, res) => {
+  app.post("/api/login", rateLimit(10, 60_000), async (req, res) => {
     try {
       const { email, password } = z.object({
         email: z.string().email(),
@@ -50,7 +85,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   // ── IMAGE UPLOAD (base64 → stored in DB via imageUrl) ────
-  app.post("/api/upload", (req, res) => {
+  app.post("/api/upload", rateLimit(30, 60_000), (req, res) => {
     try {
       const { dataUrl } = z.object({ dataUrl: z.string().min(10) }).parse(req.body);
       if (!dataUrl.startsWith("data:image/")) {

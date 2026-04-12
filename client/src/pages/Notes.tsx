@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Trash2, BookOpen, Loader2, Feather } from "lucide-react";
+import { NotesSkeleton } from "@/components/Skeleton";
 import { useLang } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -128,12 +129,7 @@ export default function Notes() {
       {/* Notes list */}
       <div className="space-y-3">
         {isLoading ? (
-          <div className="flex justify-center py-14">
-            <div className="flex flex-col items-center gap-3">
-              <Loader2 className="animate-spin text-gold" size={32} />
-              <span className="text-white/40 text-sm">جاري التحميل...</span>
-            </div>
-          </div>
+          <NotesSkeleton />
         ) : notes?.length === 0 ? (
           <motion.div
             initial={{ opacity: 0 }}

@@ -9,6 +9,7 @@ import { useLang } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { FloatingParticles } from "./FloatingParticles";
+import { InstallPWA } from "./InstallPWA";
 
 /* ── nav config ─────────────────────────────────── */
 const NAV_GRADIENTS: Record<string, string> = {
@@ -292,6 +293,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
       </div>
+      <InstallPWA />
     </div>
   );
 }

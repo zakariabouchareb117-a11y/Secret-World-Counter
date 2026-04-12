@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Trash2, Star, Check, Loader2, Sparkles } from "lucide-react";
+import { WishesSkeleton } from "@/components/Skeleton";
 import { useLang } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -152,9 +153,7 @@ export default function Wishes() {
 
       {/* Wishes list */}
       {isLoading ? (
-        <div className="flex justify-center py-14">
-          <Loader2 className="animate-spin text-gold" size={32} />
-        </div>
+        <WishesSkeleton />
       ) : wishes?.length === 0 ? (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-16">
           <div className="text-5xl mb-3">🌟</div>

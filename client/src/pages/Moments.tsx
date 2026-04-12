@@ -4,6 +4,7 @@ import {
   Camera, Heart, MessageCircle, Plus, Trash2,
   Loader2, Send, X, ImagePlus, MoreHorizontal, Bookmark
 } from "lucide-react";
+import { MomentsSkeleton } from "@/components/Skeleton";
 import { useLang } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -502,10 +503,7 @@ export default function Moments() {
       {/* Feed */}
       <div className="max-w-lg mx-auto px-4 py-5 space-y-5">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-24 gap-3">
-            <Loader2 size={32} className="animate-spin text-pink-400" />
-            <span className="text-white/40 text-sm">جارٍ التحميل...</span>
-          </div>
+          <MomentsSkeleton />
         ) : moments?.length === 0 ? (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-24">
             <div className="text-6xl mb-4">📸</div>

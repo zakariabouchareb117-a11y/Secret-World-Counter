@@ -1,0 +1,30 @@
+{
+  "name": "عالمنا السري 💙",
+  "short_name": "عالمنا",
+  "description": "Our Secret World - Zakaria & Ikhlas",
+  "start_url": "/home",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0d0d2b",
+  "theme_color": "#0d0d2b",
+  "lang": "ar",
+  "dir": "rtl",
+  "categories": ["lifestyle", "social"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [],
+  "related_applications": [],
+  "prefer_related_applications": false
+}
