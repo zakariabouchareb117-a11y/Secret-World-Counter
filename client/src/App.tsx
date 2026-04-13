@@ -17,6 +17,8 @@ import Moments from "@/pages/Moments";
 import Wishes from "@/pages/Wishes";
 import Chat from "@/pages/Chat";
 import Settings from "@/pages/Settings";
+import Profile from "@/pages/Profile";
+import Notifications from "@/pages/Notifications";
 import NotFound from "@/pages/not-found";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -42,6 +44,8 @@ function Router() {
       <Route path="/wishes">{() => <ProtectedRoute component={Wishes} />}</Route>
       <Route path="/chat">{() => <ProtectedRoute component={Chat} />}</Route>
       <Route path="/settings">{() => <ProtectedRoute component={Settings} />}</Route>
+      <Route path="/profile">{() => <ProtectedRoute component={Profile} />}</Route>
+      <Route path="/notifications">{() => <ProtectedRoute component={Notifications} />}</Route>
       <Route path="/admin">{() => <AdminRoute />}</Route>
       <Route path="/dashboard"><Redirect to="/home" /></Route>
       <Route component={NotFound} />

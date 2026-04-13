@@ -8,7 +8,7 @@ import { useWS } from "@/contexts/WSContext";
 import { useQuery } from "@tanstack/react-query";
 import type { Message } from "@shared/schema";
 
-const QUICK_REACTIONS = ["❤️", "😍", "💙", "😊", "🥰", "💛"];
+const QUICK_REACTIONS = ["❤️", "😍", "💙", "😊", "🥰", "💛", "😂", "🔥"];
 
 function timeLabel(date: string | Date | null): string {
   if (!date) return "";
@@ -18,8 +18,7 @@ function timeLabel(date: string | Date | null): string {
 function dateSeparator(date: string | Date | null): string {
   if (!date) return "";
   const d = new Date(date as string);
-  const now = new Date();
-  const diff = Math.floor((now.getTime() - d.getTime()) / 86400000);
+  const diff = Math.floor((Date.now() - d.getTime()) / 86400000);
   if (diff === 0) return "اليوم";
   if (diff === 1) return "أمس";
   return d.toLocaleDateString("ar-SA", { weekday: "long", month: "short", day: "numeric" });
@@ -37,7 +36,36 @@ function MessageSkeleton({ own }: { own: boolean }) {
   );
 }
 
+interface Reaction { emoji: string; users: string[]; }
 interface ReplyData { id: number; content: string; author: string; }
+
+function parseReactions(raw: string | null | undefined): Reaction[] {
+  if (!raw) return [];
+  try { return JSON.parse(raw); } catch { return []; }
+}
+
+function ReactionsBar({ reactions, myName, onReact }: { reactions: Reaction[]; myName: string; onReact: (emoji: string) => void }) {
+  if (reactions.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1 mt-1">
+      {reactions.map(r => (
+        <motion.button
+          key={r.emoji}
+          whileTap={{ scale: 0.85 }}
+          onClick={() => onReact(r.emoji)}
+          className="flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-bold transition-all"
+          style={{
+            background: r.users.includes(myName) ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.08)",
+            border: r.users.includes(myName) ? "1px solid rgba(255,255,255,0.35)" : "1px solid rgba(255,255,255,0.12)",
+          }}
+        >
+          <span>{r.emoji}</span>
+          {r.users.length > 1 && <span className="text-white/60 text-[10px]">{r.users.length}</span>}
+        </motion.button>
+      ))}
+    </div>
+  );
+}
 
 export default function Chat() {
   const { t } = useLang();
@@ -51,108 +79,67 @@ export default function Chat() {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [reactingId, setReactingId] = useState<number | null>(null);
   const [readIds, setReadIds] = useState<Set<number>>(new Set());
-  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const myName = user?.username || "أنا";
 
-  // ── Load initial messages ──────────────────────────
   const { data: initialMessages, isLoading } = useQuery<Message[]>({
     queryKey: ["/api/messages"],
-    queryFn: async () => {
-      const r = await fetch("/api/messages");
-      if (!r.ok) throw new Error("Failed");
-      return r.json();
-    },
+    queryFn: async () => { const r = await fetch("/api/messages"); if (!r.ok) throw new Error("Failed"); return r.json(); },
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
 
-  // Sync initial data to local state when query completes
-  useEffect(() => {
-    if (initialMessages) setMessages(initialMessages);
-  }, [initialMessages]);
+  useEffect(() => { if (initialMessages) setMessages(initialMessages); }, [initialMessages]);
 
-  // ── WebSocket events ───────────────────────────────
   useEffect(() => {
     const unsubMsg = ws.onMessage((msg) => {
       setMessages(prev => {
         if (prev.find(m => m.id === msg.id)) return prev;
-        // vibrate on incoming message
         if (msg.author !== myName && navigator.vibrate) navigator.vibrate(40);
         return [...prev, msg];
       });
     });
-
     const unsubDel = ws.onDelete((id) => {
-      setMessages(prev => prev.map(m =>
-        m.id === id ? { ...m, deleted: true, content: "🗑️ تم حذف هذه الرسالة" } : m
-      ));
+      setMessages(prev => prev.map(m => m.id === id ? { ...m, deleted: true, content: "🗑️ تم حذف هذه الرسالة" } : m));
     });
-
     const unsubRead = ws.onRead((reader) => {
-      if (reader !== myName) {
-        setReadIds(new Set(messages.map(m => m.id)));
-      }
+      if (reader !== myName) setReadIds(new Set(messages.map(m => m.id)));
     });
-
-    return () => { unsubMsg(); unsubDel(); unsubRead(); };
+    const unsubReact = ws.onReact((messageId, reactions) => {
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, reactions } : m));
+    });
+    return () => { unsubMsg(); unsubDel(); unsubRead(); unsubReact(); };
   }, [ws, myName, messages]);
 
-  // ── Mark messages as read when entering chat ───────
-  useEffect(() => {
-    ws.sendRead();
-  }, []);
+  useEffect(() => { ws.sendRead(); }, []);
 
-  // ── Auto-scroll ────────────────────────────────────
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-    if (isNearBottom) {
-      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-    }
+    if (isNearBottom) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, ws.typing]);
 
-  // ── Send message ───────────────────────────────────
   const handleSend = useCallback((e: React.FormEvent) => {
     e.preventDefault();
     const text = input.trim();
     if (!text || !ws.connected) return;
-
-    // Optimistic: add temp message immediately
-    const tempId = `temp-${Date.now()}`;
     const optimistic: Message = {
-      id: -Date.now(),
-      content: text,
-      author: myName,
-      isMe: true,
-      replyToId: replyTo?.id ?? null,
-      replyToContent: replyTo?.content ?? null,
-      replyToAuthor: replyTo?.author ?? null,
-      deleted: false,
-      readAt: null,
-      createdAt: new Date(),
+      id: -Date.now(), content: text, author: myName, isMe: true,
+      replyToId: replyTo?.id ?? null, replyToContent: replyTo?.content ?? null,
+      replyToAuthor: replyTo?.author ?? null, reactions: null,
+      deleted: false, readAt: null, createdAt: new Date(),
     };
     setMessages(prev => [...prev, optimistic]);
-    setPendingIds(prev => new Set(prev).add(tempId));
-
-    ws.sendMessage({
-      content: text,
-      replyToId: replyTo?.id,
-      replyToContent: replyTo?.content,
-      replyToAuthor: replyTo?.author,
-    });
-
+    ws.sendMessage({ content: text, replyToId: replyTo?.id, replyToContent: replyTo?.content, replyToAuthor: replyTo?.author });
     if (navigator.vibrate) navigator.vibrate(30);
-    setInput("");
-    setReplyTo(null);
+    setInput(""); setReplyTo(null);
     if (typingTimeout.current) { clearTimeout(typingTimeout.current); ws.sendTyping(false); }
   }, [input, replyTo, ws, myName]);
 
-  // ── Typing indicator ───────────────────────────────
   const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setInput(e.target.value);
     ws.sendTyping(true);
@@ -160,13 +147,13 @@ export default function Chat() {
     typingTimeout.current = setTimeout(() => ws.sendTyping(false), 2000);
   }, [ws]);
 
-  const handleQuickReaction = (emoji: string) => {
-    ws.sendMessage({ content: emoji });
+  const handleReact = useCallback((messageId: number, emoji: string) => {
+    ws.sendReact(messageId, emoji);
     setReactingId(null);
-    if (navigator.vibrate) navigator.vibrate(30);
-  };
+    if (navigator.vibrate) navigator.vibrate(20);
+  }, [ws]);
 
-  // ── Group by date ──────────────────────────────────
+  // Group by date
   const grouped: { date: string; messages: Message[] }[] = [];
   messages.forEach((msg) => {
     const label = dateSeparator(msg.createdAt);
@@ -180,59 +167,38 @@ export default function Chat() {
   return (
     <div className="flex flex-col" style={{ height: "calc(100dvh - 116px)" }}>
 
-      {/* ── Connection Banner ─────────────────────── */}
+      {/* Connection Banner */}
       <AnimatePresence>
         {!ws.connected && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
             className="flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-medium flex-shrink-0"
             style={{ background: "rgba(239,68,68,0.15)", borderBottom: "1px solid rgba(239,68,68,0.25)", color: "#f87171" }}
           >
-            <WifiOff size={12} />
-            <span>جاري الاتصال...</span>
+            <WifiOff size={12} /><span>جاري الاتصال...</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── Chat Header ─────────────────────────── */}
-      <div
-        className="flex items-center gap-3 px-4 py-3 flex-shrink-0"
-        style={{ background: "rgba(0,0,0,0.3)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}
-      >
+      {/* Header */}
+      <div className="flex items-center gap-3 px-4 py-3 flex-shrink-0"
+        style={{ background: "rgba(0,0,0,0.3)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
         <div className="relative">
-          <div
-            className="w-11 h-11 rounded-full bg-gradient-to-br from-purple-400 via-pink-500 to-rose-500 flex items-center justify-center text-white font-black text-base shadow-lg"
-            style={{ boxShadow: `0 0 15px ${themeCtx.theme.accent}44` }}
-          >
-            💑
-          </div>
-          <div
-            className={`absolute bottom-0 end-0 w-3.5 h-3.5 rounded-full border-2 border-black/30 shadow-md transition-colors duration-500 ${partnerOnline ? "bg-green-400" : "bg-gray-500"}`}
-          />
+          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-purple-400 via-pink-500 to-rose-500 flex items-center justify-center text-white font-black text-base shadow-lg"
+            style={{ boxShadow: `0 0 15px ${themeCtx.theme.accent}44` }}>💑</div>
+          <div className={`absolute bottom-0 end-0 w-3.5 h-3.5 rounded-full border-2 border-black/30 shadow-md transition-colors duration-500 ${partnerOnline ? "bg-green-400" : "bg-gray-500"}`} />
         </div>
         <div className="flex-1">
           <p className="text-white font-black text-base leading-tight">زكريا & إخلاص 💙</p>
           <div className="flex items-center gap-1.5">
             {ws.typing?.isTyping ? (
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="text-xs font-medium"
-                style={{ color: themeCtx.theme.accent }}
-              >
+              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-xs font-medium" style={{ color: themeCtx.theme.accent }}>
                 <span className="inline-flex gap-0.5 items-center">
                   {ws.typing.username} يكتب
                   <span className="inline-flex gap-0.5 ms-1">
                     {[0, 1, 2].map(i => (
-                      <motion.span
-                        key={i}
-                        className="w-1 h-1 rounded-full inline-block"
-                        style={{ background: themeCtx.theme.accent }}
-                        animate={{ y: [0, -4, 0] }}
-                        transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.15 }}
-                      />
+                      <motion.span key={i} className="w-1 h-1 rounded-full inline-block" style={{ background: themeCtx.theme.accent }}
+                        animate={{ y: [0, -4, 0] }} transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.15 }} />
                     ))}
                   </span>
                 </span>
@@ -242,24 +208,16 @@ export default function Chat() {
                 {partnerOnline ? "متصل الآن ·" : "غير متصل ·"} {t.appName}
               </p>
             )}
-            {ws.connected && (
-              <Wifi size={10} className="text-green-400/60" />
-            )}
+            {ws.connected && <Wifi size={10} className="text-green-400/60" />}
           </div>
         </div>
       </div>
 
-      {/* ── Messages ─────────────────────────────── */}
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto px-4 py-4 space-y-1"
-        style={{ background: "rgba(0,0,0,0.10)" }}
-      >
+      {/* Messages */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-1" style={{ background: "rgba(0,0,0,0.10)" }}>
         {isLoading ? (
           <div className="space-y-2 pt-4">
-            {[false, true, false, true, true, false].map((own, i) => (
-              <MessageSkeleton key={i} own={own} />
-            ))}
+            {[false, true, false, true, true, false].map((own, i) => <MessageSkeleton key={i} own={own} />)}
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full gap-3">
@@ -271,9 +229,7 @@ export default function Chat() {
             {grouped.map(({ date, messages: grpMsgs }) => (
               <div key={date}>
                 <div className="flex items-center justify-center my-4">
-                  <div className="bg-black/30 backdrop-blur-sm text-white/40 text-xs px-3 py-1 rounded-full border border-white/8">
-                    {date}
-                  </div>
+                  <div className="bg-black/30 backdrop-blur-sm text-white/40 text-xs px-3 py-1 rounded-full border border-white/8">{date}</div>
                 </div>
 
                 {grpMsgs.map((msg) => {
@@ -281,6 +237,7 @@ export default function Chat() {
                   const isDeleted = msg.deleted;
                   const isRead = readIds.has(msg.id) || !!msg.readAt;
                   const isOptimistic = msg.id < 0;
+                  const reactions = parseReactions(msg.reactions);
 
                   return (
                     <motion.div
@@ -301,14 +258,12 @@ export default function Chat() {
                       )}
 
                       <div className={`flex flex-col max-w-[72%] ${isOwn ? "items-end" : "items-start"}`}>
-                        {!isOwn && !isDeleted && (
-                          <span className="text-white/40 text-[11px] mb-0.5 ms-1">{msg.author}</span>
-                        )}
+                        {!isOwn && !isDeleted && <span className="text-white/40 text-[11px] mb-0.5 ms-1">{msg.author}</span>}
 
                         {/* Reply preview */}
                         {msg.replyToContent && !isDeleted && (
-                          <div className={`text-xs mb-1 px-3 py-2 rounded-xl max-w-full border-s-2 ${isOwn ? "bg-white/8 border-gold" : "bg-white/8 border-purple-400"}`}
-                            style={{ borderColor: isOwn ? themeCtx.theme.accent : "#c084fc" }}>
+                          <div className="text-xs mb-1 px-3 py-2 rounded-xl max-w-full border-s-2"
+                            style={{ borderColor: isOwn ? themeCtx.theme.accent : "#c084fc", background: "rgba(255,255,255,0.08)" }}>
                             <span className="font-bold" style={{ color: isOwn ? themeCtx.theme.accent : "#c084fc" }}>{msg.replyToAuthor}</span>
                             <p className="text-white/50 truncate mt-0.5">{msg.replyToContent}</p>
                           </div>
@@ -319,85 +274,70 @@ export default function Chat() {
                           className={`relative px-4 py-2.5 shadow-md transition-all ${isOwn ? "rounded-2xl rounded-br-sm" : "rounded-2xl rounded-bl-sm"} ${isDeleted ? "opacity-50 italic" : ""}`}
                           style={
                             isOwn
-                              ? {
-                                  background: themeCtx.theme.isAnimated
-                                    ? "linear-gradient(135deg, rgba(255,215,0,0.85), rgba(255,170,0,0.9))"
-                                    : `${themeCtx.theme.accent}E0`,
-                                  color: themeCtx.theme.accentText,
-                                }
+                              ? { background: themeCtx.theme.isAnimated ? "linear-gradient(135deg, rgba(255,215,0,0.85), rgba(255,170,0,0.9))" : `${themeCtx.theme.accent}E0`, color: themeCtx.theme.accentText }
                               : { background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.9)" }
                           }
                         >
                           <p className="text-sm leading-relaxed">{msg.content}</p>
                           <div className={`flex items-center gap-1 mt-1 ${isOwn ? "justify-end" : "justify-start"}`}>
-                            <span className={`text-[10px] opacity-60 ${isOwn ? "" : "text-white/40"}`}>
-                              {timeLabel(msg.createdAt)}
-                            </span>
+                            <span className={`text-[10px] opacity-60 ${isOwn ? "" : "text-white/40"}`}>{timeLabel(msg.createdAt)}</span>
                             {isOwn && !isDeleted && (
-                              <span
-                                className="text-[11px] font-bold transition-colors duration-500"
-                                style={{ color: isRead ? themeCtx.theme.accent : "rgba(255,255,255,0.4)" }}
-                                title={isRead ? "تمت القراءة" : "تم الإرسال"}
-                              >
+                              <span className="text-[11px] font-bold transition-colors duration-500"
+                                style={{ color: isRead ? themeCtx.theme.accent : "rgba(255,255,255,0.4)" }}>
                                 {isOptimistic ? "○" : isRead ? "✓✓" : "✓"}
                               </span>
                             )}
                           </div>
                         </div>
+
+                        {/* Reactions bubbles */}
+                        <ReactionsBar reactions={reactions} myName={myName} onReact={(emoji) => !isOptimistic && handleReact(msg.id, emoji)} />
+
+                        {/* Reaction picker (absolute) */}
+                        <AnimatePresence>
+                          {reactingId === msg.id && (
+                            <motion.div
+                              initial={{ opacity: 0, y: 8, scale: 0.9 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.9 }}
+                              className={`z-20 flex gap-1 p-2 rounded-2xl shadow-xl mt-1`}
+                              style={{ background: "rgba(20,20,40,0.95)", border: "1px solid rgba(255,255,255,0.15)", backdropFilter: "blur(20px)" }}
+                            >
+                              {QUICK_REACTIONS.map((emoji) => (
+                                <button
+                                  key={emoji}
+                                  onClick={() => !isOptimistic && handleReact(msg.id, emoji)}
+                                  className="text-xl hover:scale-125 transition-transform active:scale-90"
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </div>
 
                       {/* Hover actions */}
                       <AnimatePresence>
                         {!isDeleted && hoveredId === msg.id && (
                           <motion.div
-                            initial={{ opacity: 0, scale: 0.8 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.8 }}
+                            initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
                             className={`flex gap-1 mb-2 ${isOwn ? "me-1" : "ms-1"}`}
                           >
-                            <button
-                              onClick={() => setReactingId(reactingId === msg.id ? null : msg.id)}
-                              className="w-7 h-7 rounded-full bg-white/12 hover:bg-white/20 flex items-center justify-center text-white/60 hover:text-white transition-all"
-                            >
+                            <button onClick={() => setReactingId(reactingId === msg.id ? null : msg.id)}
+                              className="w-7 h-7 rounded-full bg-white/12 hover:bg-white/20 flex items-center justify-center text-white/60 hover:text-white transition-all">
                               <Smile size={13} />
                             </button>
-                            <button
-                              onClick={() => { setReplyTo({ id: msg.id, content: msg.content, author: msg.author || "" }); inputRef.current?.focus(); }}
-                              className="w-7 h-7 rounded-full bg-white/12 hover:bg-white/20 flex items-center justify-center text-white/60 hover:text-white transition-all"
-                            >
+                            <button onClick={() => { setReplyTo({ id: msg.id, content: msg.content, author: msg.author || "" }); inputRef.current?.focus(); }}
+                              className="w-7 h-7 rounded-full bg-white/12 hover:bg-white/20 flex items-center justify-center text-white/60 hover:text-white transition-all">
                               <Reply size={13} />
                             </button>
                             {isOwn && (
-                              <button
-                                onClick={() => { ws.sendDelete(msg.id); if (navigator.vibrate) navigator.vibrate([10, 20, 10]); }}
-                                className="w-7 h-7 rounded-full bg-red-500/15 hover:bg-red-500/25 flex items-center justify-center text-red-400 hover:text-red-300 transition-all"
-                              >
+                              <button onClick={() => { ws.sendDelete(msg.id); if (navigator.vibrate) navigator.vibrate([10, 20, 10]); }}
+                                className="w-7 h-7 rounded-full bg-red-500/15 hover:bg-red-500/25 flex items-center justify-center text-red-400 hover:text-red-300 transition-all">
                                 <Trash2 size={13} />
                               </button>
                             )}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-
-                      {/* Quick reactions */}
-                      <AnimatePresence>
-                        {reactingId === msg.id && (
-                          <motion.div
-                            initial={{ opacity: 0, y: 8, scale: 0.9 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.9 }}
-                            className={`absolute z-20 flex gap-1 p-2 rounded-2xl shadow-xl ${isOwn ? "end-16" : "start-16"}`}
-                            style={{ background: "rgba(20,20,40,0.95)", border: "1px solid rgba(255,255,255,0.15)", backdropFilter: "blur(20px)" }}
-                          >
-                            {QUICK_REACTIONS.map((emoji) => (
-                              <button
-                                key={emoji}
-                                onClick={() => handleQuickReaction(emoji)}
-                                className="text-xl hover:scale-130 transition-transform active:scale-90"
-                              >
-                                {emoji}
-                              </button>
-                            ))}
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -410,13 +350,11 @@ export default function Chat() {
         )}
       </div>
 
-      {/* ── Reply bar ─────────────────────────────── */}
+      {/* Reply bar */}
       <AnimatePresence>
         {replyTo && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
             className="flex items-center gap-3 px-4 py-2.5 flex-shrink-0"
             style={{ background: "rgba(255,255,255,0.06)", borderTop: "1px solid rgba(255,255,255,0.08)" }}
           >
@@ -425,14 +363,12 @@ export default function Chat() {
               <p className="text-xs font-bold" style={{ color: themeCtx.theme.accent }}>{replyTo.author}</p>
               <p className="text-white/50 text-xs truncate">{replyTo.content}</p>
             </div>
-            <button onClick={() => setReplyTo(null)} className="text-white/40 hover:text-white p-1 transition-colors">
-              <X size={16} />
-            </button>
+            <button onClick={() => setReplyTo(null)} className="text-white/40 hover:text-white p-1 transition-colors"><X size={16} /></button>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── Input bar ─────────────────────────────── */}
+      {/* Input bar */}
       <form
         onSubmit={handleSend}
         className="flex items-center gap-3 px-4 py-3 flex-shrink-0"
